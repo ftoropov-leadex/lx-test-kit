@@ -636,6 +636,13 @@ public void customerHasExpectedStatus(DataRow row) {
       exception text and that log line are the only diagnostics.</li>
   </ol>
 
+  <p>Read a setup response as <code>JsonNode.class</code>, check HTTP status, then extract a required value:
+    <code>String id = response.required("result.id", String.class)</code>. Dot paths address object fields
+    (numeric field names are allowed); array indexing is unsupported. Missing, null, blank, or unconvertible
+    values fail with the path, expected type, and raw response in the exception. Conversion uses the framework's
+    default Jackson mapper, including when a custom client mapper read the JSON tree. Use
+    <code>ApiResponseAssert</code> for contract checks.</p>
+
   <p><code>@BeforeMethod</code> runs before <strong>every dataset row and every retried invocation</strong> — each
   attempt gets a fresh entity. That is deliberate: retries become self-healing, with no dependence on a fixture a failed
   attempt may have consumed. There is no teardown; created data accumulates and is the environment owners' concern.</p>

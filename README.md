@@ -86,6 +86,8 @@ Explicit-null rule — no hidden transformations: `.query()`, `.pathParam()`, `.
 
 Entry point: `ApiResponseAssert.assertThat(response)`.
 
+For a value needed by the next request, read the response as `JsonNode.class`, check its HTTP status, then use `String id = response.required("result.id", String.class)`. `required` follows object fields separated by dots (including numeric field names), rejects array indexing, missing or blank values, and conversion failures, and includes the path, expected type, and raw body in extraction errors. It converts with the framework's default Jackson mapper, even if the client used a custom mapper to read the tree. Keep contract checks in `ApiResponseAssert`.
+
 | Class | Role |
 |-------|------|
 | `ApiResponseAssert<T>` | Entry point. `hasStatus(int)`, `body(Consumer<BodyAssert>)`. Both return `SELF`. |

@@ -667,6 +667,12 @@
 
   <!-- ════════════ Quick reference ════════════ -->
   <h2 id="ref">Quick reference</h2>
+  <p><code>ApiResponse.required("result.id", String.class)</code> extracts a value for a later request
+    from a response read as <code>JsonNode.class</code>. Check HTTP status first. Dot paths name object
+    fields, including numeric keys; arrays are unsupported. Missing, null, blank, and unconvertible
+    values fail with the path, type, and raw body. Conversion uses
+    <code>JacksonProvider.defaultMapper()</code>, even for trees read with a custom client mapper.
+    Continue to use <code>ApiResponseAssert</code> for contract assertions.</p>
   <div class="table-wrap">
   <table class="quick-ref">
     <thead><tr><th>Goal</th><th>Command</th></tr></thead>

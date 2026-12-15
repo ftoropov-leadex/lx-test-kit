@@ -600,6 +600,8 @@ public void customerHasExpectedStatus(DataRow row) {
       To omit a parameter, don't call the setter.</li>
   </ul>
 
+  <p>For a complete JSON payload, use <code>call("create-item", String.class).body(Map.of("name", "example")).send()</code>. With neither body setter there is no body; <code>.body(null)</code> sends root JSON <code>null</code>, while <code>.body(Map.of())</code> sends <code>{}</code>. Repeated <code>.body()</code> calls replace the payload. Mixing <code>.body()</code> and <code>.bodyField()</code> in either order throws <code>IllegalStateException</code>.</p>
+
   <p><strong>Fake data (1.0.9).</strong> Random test values come from the framework's <code>Fake</code>
     facade — call it directly in a test class (<code>Fake.decimal(1_000_000, 9_999_999, 2)</code>,
     <code>Fake.faker().name().fullName()</code>), or embed DataFaker <code>#{...}</code> placeholders in
@@ -633,6 +635,13 @@ public void customerHasExpectedStatus(DataRow row) {
       full raw body, and every created value is logged via SLF4J. Setup traffic never reaches the Allure report, so the
       exception text and that log line are the only diagnostics.</li>
   </ol>
+
+  <p>Read a setup response as <code>JsonNode.class</code>, check HTTP status, then extract a required value:
+    <code>String id = response.required("result.id", String.class)</code>. Dot paths address object fields
+    (numeric field names are allowed); array indexing is unsupported. Missing, null, blank, or unconvertible
+    values fail with the path, expected type, and raw response in the exception. Conversion uses the framework's
+    default Jackson mapper, including when a custom client mapper read the JSON tree. Use
+    <code>ApiResponseAssert</code> for contract checks.</p>
 
   <p><code>@BeforeMethod</code> runs before <strong>every dataset row and every retried invocation</strong> — each
   attempt gets a fresh entity. That is deliberate: retries become self-healing, with no dependence on a fixture a failed

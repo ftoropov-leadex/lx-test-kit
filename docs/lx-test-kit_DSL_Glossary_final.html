@@ -368,9 +368,15 @@
   </tr>
   <tr>
     <td><code>.bodyField()</code></td>
-    <td><code>ApiRequestBuilder</code> — Puts one field into the JSON request body, on any HTTP method (GET/DELETE included). The only body composition method — there is no <code>.body(dto)</code>.</td>
+    <td><code>ApiRequestBuilder</code> — Adds one JSON field on any HTTP method. Cannot be mixed with <code>.body()</code>.</td>
     <td><code>String</code> field + <code>Object</code> value</td>
     <td><code>.bodyField("amount", new BigDecimal("100.00"))</code></td>
+  </tr>
+  <tr>
+    <td><code>.body()</code></td>
+    <td><code>ApiRequestBuilder</code> — Sets the complete JSON body on any HTTP method. Repeated calls replace it. Accepts maps, POJOs, JSON nodes, lists, and scalars; cannot be mixed with <code>.bodyField()</code>.</td>
+    <td><code>Object</code> value</td>
+    <td><code>.body(Map.of("name", "example"))</code></td>
   </tr>
   <tr>
     <td><code>.send()</code></td>
@@ -386,6 +392,8 @@
     <code>.header()</code> / <code>.pathParam()</code> is sent as the literal string <code>"null"</code>;
     <code>.bodyField(k, null)</code> writes JSON <code>null</code>; an empty value is sent empty.
     The only way to omit a parameter is to not call the setter.</p>
+
+  <p>Body choices: with neither body setter there is no body; <code>.body(null)</code> sends root JSON <code>null</code>; <code>.body(Map.of())</code> sends <code>{}</code>; <code>.body("")</code> sends <code>""</code>. Mixing <code>.body()</code> and <code>.bodyField()</code> in either order throws <code>IllegalStateException</code> before changing the existing body.</p>
 
   <p><strong>Request-body serialization (1.1.0):</strong> <code>.bodyField()</code> values are written by the
     framework's own Jackson mapper (<code>JacksonProvider</code>) — the same one used to read responses — not by

@@ -320,6 +320,8 @@
   </div>
 
   <!-- ════════════ 0. Prerequisites ════════════ -->
+  <p><strong>Request body contract:</strong> <code>ApiRequestBuilder.body(Object)</code> sends a complete JSON value through the existing Jackson HTTP client; for example, <code>call("create-item", String.class).body(Map.of("name", "example")).send()</code>. With no body setter the request has no body, <code>body(null)</code> sends root JSON <code>null</code>, and an empty map sends <code>{}</code>. Mixing <code>body()</code> with <code>bodyField()</code> throws <code>IllegalStateException</code>.</p>
+
   <h2 id="s0"><span class="step-num">0</span> Prerequisites</h2>
 
   <div class="table-wrap">

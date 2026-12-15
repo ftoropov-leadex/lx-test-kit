@@ -80,7 +80,7 @@ public class PostmanEchoIntegrationTest extends BaseApiTest {
 Call flow: `call()` → `ApiRequestBuilder` → `UrlResolver` → `RestAssuredHttpClient` → `CorrelationIdFilter`.
 Allure HTTP steps are attached automatically by `AllureHttpFilter`. Do **not** add `Allure.step()` manually — `AllureAspectJ` LTW generates assertion steps automatically.
 
-Explicit-null rule — no hidden transformations: `.query()`, `.pathParam()`, `.header()` send `null` as the literal string `"null"`; `.bodyField()` writes JSON `null`. Empty string is sent empty. The only way to omit a parameter is to not call the setter.
+Explicit-null rule — no hidden transformations: `.query()`, `.pathParam()`, `.header()` send `null` as the literal string `"null"`; `.bodyField()` writes a field as JSON `null`; `.body(null)` writes root JSON `null`. Without either body setter, no body is sent. `.body(Map.of())` sends `{}`, and `.body("")` sends a JSON string. Use `.body(Map.of("name", "example"))` for a complete body; it also accepts POJOs, JSON nodes, lists, and scalars. Repeated `.body()` calls replace the whole body. Mixing `.body()` with `.bodyField()` in either order throws `IllegalStateException`.
 
 ### AssertJ DSL
 

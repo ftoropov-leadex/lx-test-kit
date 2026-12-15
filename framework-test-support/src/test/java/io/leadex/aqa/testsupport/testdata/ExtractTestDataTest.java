@@ -1,5 +1,6 @@
 package io.leadex.aqa.testsupport.testdata;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.sun.net.httpserver.HttpServer;
 import io.leadex.aqa.config.EndpointDefinition;
 import io.leadex.aqa.config.HttpVerb;
@@ -41,11 +42,15 @@ public class ExtractTestDataTest {
     private HttpServer server;
     private String baseUrl;
     private final List<String> capturedBodies = new CopyOnWriteArrayList<>();
+    private final List<String> capturedMethods = new CopyOnWriteArrayList<>();
+    private final List<String> capturedContentTypes = new CopyOnWriteArrayList<>();
 
     @BeforeClass
     public void startMock() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/capture", exchange -> {
+            capturedMethods.add(exchange.getRequestMethod());
+            capturedContentTypes.add(exchange.getRequestHeaders().getFirst("Content-Type"));
             capturedBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] ok = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -130,4 +135,84 @@ public class ExtractTestDataTest {
                     + "\"emptyList\":[],"
                     + "\"nested\":{\"inner\":\"value\"}}");
     }
+
+    @Test
+    public void completeBodyMatchesFieldsByteForByte() {
+        capturedBodies.clear();
+        Map<String, Object> nested = new LinkedHashMap<>();
+        nested.put("inner", "value");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("date", LocalDate.of(2026, 1, 14));
+        payload.put("amount", new BigDecimal("10.50"));
+        payload.put("explicitNull", null);
+        payload.put("emptyString", "");
+        payload.put("nested", nested);
+
+        ApiRequestBuilder<String> fields = request(HttpVerb.POST);
+        payload.forEach(fields::bodyField);
+        fields.send();
+        request(HttpVerb.POST).body(payload).send();
+
+        assertThat(capturedBodies).containsExactly(
+                "{\"date\":\"2026-01-14\",\"amount\":10.50,\"explicitNull\":null,\"emptyString\":\"\",\"nested\":{\"inner\":\"value\"}}",
+                "{\"date\":\"2026-01-14\",\"amount\":10.50,\"explicitNull\":null,\"emptyString\":\"\",\"nested\":{\"inner\":\"value\"}}");
+    }
+
+    @Test
+    public void completeBodySupportsShapesReplacementAndNoBody() {
+        capturedBodies.clear();
+        request(HttpVerb.POST).send();
+        request(HttpVerb.POST).body(null).send();
+        request(HttpVerb.POST).body(Map.of()).send();
+        request(HttpVerb.POST).body(List.of()).send();
+        request(HttpVerb.POST).body("").send();
+        request(HttpVerb.POST).body("old").body(JsonNodeFactory.instance.objectNode().put("name", "new")).send();
+        request(HttpVerb.POST).body(Map.of("old", true)).body(null).send();
+        request(HttpVerb.POST).body(new Person("Ada")).send();
+        assertThat(capturedBodies).containsExactly("", "null", "{}", "[]", "\"\"",
+                "{\"name\":\"new\"}", "null", "{\"name\":\"Ada\"}");
+    }
+
+    @Test
+    public void mixingBodySettersPreservesOriginalBody() {
+        capturedBodies.clear();
+        ApiRequestBuilder<String> complete = request(HttpVerb.POST).body(null);
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> complete.bodyField("lost", true)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("bodyField").hasMessageContaining("body()");
+        complete.send();
+
+        ApiRequestBuilder<String> completeMap = request(HttpVerb.POST).body(Map.of("kept", true));
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> completeMap.bodyField("lost", true)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("bodyField").hasMessageContaining("body()");
+        completeMap.send();
+
+        ApiRequestBuilder<String> fields = request(HttpVerb.POST).bodyField("first", 1)
+                .bodyField("second", null).bodyField("first", 2);
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> fields.body(Map.of("lost", true))))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("bodyField").hasMessageContaining("body()");
+        fields.send();
+        assertThat(capturedBodies).containsExactly("null", "{\"kept\":true}", "{\"first\":2,\"second\":null}");
+    }
+
+    @Test
+    public void completeBodyUsesAllMethodsAndJsonContentType() {
+        capturedBodies.clear();
+        capturedMethods.clear();
+        capturedContentTypes.clear();
+        for (HttpVerb verb : HttpVerb.values()) {
+            request(verb).body(Map.of("value", 1)).send();
+        }
+        assertThat(capturedMethods).containsExactly("GET", "POST", "PUT", "PATCH", "DELETE");
+        assertThat(capturedBodies).containsExactly("{\"value\":1}", "{\"value\":1}",
+                "{\"value\":1}", "{\"value\":1}", "{\"value\":1}");
+        assertThat(capturedContentTypes).allSatisfy(value -> assertThat(value).startsWith("application/json"));
+    }
+
+    private ApiRequestBuilder<String> request(HttpVerb verb) {
+        return new ApiRequestBuilder<>(new RestAssuredHttpClient(
+                new RequestSpecBuilder().setContentType(ContentType.JSON).build()),
+                baseUrl, new EndpointDefinition(verb, "/capture"), String.class);
+    }
+
+    public record Person(String name) {}
 }

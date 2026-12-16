@@ -320,7 +320,7 @@
   </div>
 
   <!-- ════════════ 0. Prerequisites ════════════ -->
-  <p>The 1.1.1 source build adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Both require a newer build than 1.1.0.</p>
+  <p>Version 1.1.1 adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Existing tests can upgrade from 1.1.0 without changing their request or response code.</p>
   <p><strong>Request body contract:</strong> <code>ApiRequestBuilder.body(Object)</code> sends a complete JSON value through the existing Jackson HTTP client; for example, <code>call("create-item", String.class).body(Map.of("name", "example")).send()</code>. With no body setter the request has no body, <code>body(null)</code> sends root JSON <code>null</code>, and an empty map sends <code>{}</code>. Mixing <code>body()</code> with <code>bodyField()</code> throws <code>IllegalStateException</code>.</p>
 
   <h2 id="s0"><span class="step-num">0</span> Prerequisites</h2>
@@ -332,14 +332,14 @@
       <tr><td><code>JDK</code></td><td><strong>21</strong> (toolchain auto-detects; <code>JAVA_HOME</code> or IntelliJ Gradle JVM must point at Java 21)</td><td><code>java -version</code></td></tr>
       <tr><td><code>Gradle</code></td><td>none needed — but the wrapper <strong>jar</strong> is not committed, so bootstrap once after cloning (step 1)</td><td><code>./gradlew --version</code></td></tr>
       <tr><td><code>Git</code></td><td>any recent version</td><td><code>git --version</code></td></tr>
-      <tr><td><code>GitHub PAT</code></td><td>scope <strong><code>write:packages</code></strong> — required only to <em>publish</em> framework artifacts</td><td>—</td></tr>
+      <tr><td><code>GitHub PAT</code></td><td>scope <strong><code>write:packages</code></strong> — only for manual uploads outside the release workflow</td><td>—</td></tr>
     </tbody>
   </table>
   </div>
   <p>
     The framework resolves all of its own dependencies from <strong>Maven Central</strong> (the root
     build declares <code>mavenCentral()</code> only), so building and testing locally needs <em>no</em>
-    GitHub authentication. A PAT is required only when publishing releases (step 13).
+    GitHub authentication. The tag workflow uses its own GitHub token (step 13).
   </p>
 
   <!-- ════════════ 1. Clone the repository ════════════ -->
@@ -362,7 +362,7 @@
   <!-- ════════════ 2. Configure GitHub Packages credentials ════════════ -->
   <h2 id="s2"><span class="step-num">2</span> Configure GitHub Packages credentials</h2>
   <p>
-    Only needed for publishing. Export the credentials as environment variables —
+    Skip this step for tag releases. For manual uploads, export the credentials as environment variables —
     <strong>never</strong> commit them:
   </p>
   <pre data-lang="sh"><code><span class="tok-kw">export</span> <span class="tok-var">GITHUB_ACTOR</span><span class="tok-punc">=</span><span class="tok-val">&lt;github-username&gt;</span>
@@ -568,15 +568,13 @@
 
   <!-- ════════════ 13. Publish to GitHub Packages ════════════ -->
   <h2 id="s13"><span class="step-num">13</span> Publish to GitHub Packages</h2>
-  <p>
-    After bumping the version (step 12), publish with:
-  </p>
-  <pre data-lang="sh"><code><span class="tok-cmd">./gradlew</span> <span class="tok-kw">clean</span> <span class="tok-fn">build</span> <span class="tok-fn">publish</span></code></pre>
-  <p>
-    This builds every module, runs the verification pipeline, generates Maven metadata, and uploads each
-    published module to <code>https://maven.pkg.github.com/ftoropov-leadex/lx-test-kit</code>.
-    Requires <code>GITHUB_ACTOR</code> + <code>GITHUB_TOKEN</code> (step 2).
-  </p>
+  <p>On the verified <code>main</code> commit, create a new annotated tag matching
+    <code>version</code> in <code>gradle.properties</code>. Push the branch and tag together.</p>
+  <pre data-lang="sh"><code>version=$(sed -n 's/^version=//p' gradle.properties)
+git tag -a "v$version" -m "Release $version"
+git push --atomic origin main "refs/tags/v$version"</code></pre>
+  <p>The tag starts <code>publish.yml</code>. GitHub Actions runs <code>gradle clean build publish</code>
+    with its own token. A manual upload before tagging would cause a duplicate publication.</p>
   <h2 id="release-flow" style="color: var(--heading); border-bottom: 1px solid var(--border);"><span class="step-num">★</span> Full release workflow (end-to-end)</h2>
   <blockquote>
     <p><strong>This is the canonical release path.</strong> Follow these steps in order every time you
@@ -584,7 +582,7 @@
   </blockquote>
   <pre><code>feature branch  →  implement  →  ./gradlew build  →  publishToMavenLocal (optional)
       →  validate with consumer repo  →  merge to main
-      →  bump version  →  ./gradlew clean build publish  →  tag &amp; push  →  update consumer</code></pre>
+      →  bump version  →  ./gradlew clean build  →  tag &amp; push  →  verify CI packages  →  update consumer</code></pre>
 
   <!-- ════════════ 14. Verify the published release ════════════ -->
   <h2 id="s14"><span class="step-num">14</span> Verify the published release</h2>
@@ -596,8 +594,8 @@
     <li>consumers can resolve the new version.</li>
   </ul>
   <p>Quick validation — bump the framework version in a consumer repo and run:</p>
-  <pre data-lang="sh"><code><span class="tok-cmd">./gradlew</span> <span class="tok-fn">help</span></code></pre>
-  <p>If dependency resolution succeeds there, the publication is good.</p>
+  <pre data-lang="sh"><code><span class="tok-cmd">./gradlew</span> <span class="tok-fn">compileTestJava</span></code></pre>
+  <p>Use a clean environment with an empty local Maven repository so Gradle resolves the published artifacts.</p>
 
   <!-- ════════════ 15. Validate the framework in a consumer project ════════════ -->
   <h2 id="s15"><span class="step-num">15</span> Validate the framework in a consumer project</h2>
@@ -682,7 +680,7 @@
       <tr><td>Build framework</td><td><code>./gradlew clean build</code></td></tr>
       <tr><td>Generate module Javadoc</td><td><code>./gradlew :&lt;module&gt;:javadoc</code></td></tr>
       <tr><td>Publish locally</td><td><code>./gradlew publishToMavenLocal</code></td></tr>
-      <tr><td>Publish to GitHub Packages</td><td><code>./gradlew clean build publish</code></td></tr>
+      <tr><td>Publish to GitHub Packages</td><td>Push a new version tag (step 13)</td></tr>
       <tr><td>Refresh dependencies</td><td><code>./gradlew --refresh-dependencies</code></td></tr>
     </tbody>
   </table>
@@ -695,7 +693,7 @@
   </blockquote>
 
   <div class="footer">
-    Framework repository · <code>lx-test-kit</code> · group <code>systems.leadex.lxtestkit</code> · v1.1.0
+    Framework repository · <code>lx-test-kit</code> · group <code>systems.leadex.lxtestkit</code> · v1.1.1
   </div>
 
 </div>

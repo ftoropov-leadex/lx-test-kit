@@ -25,7 +25,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("systems.leadex.lxtestkit:framework-bundle:1.1.0")
+    testImplementation("systems.leadex.lxtestkit:framework-bundle:1.1.1")
 }
 ```
 
@@ -79,7 +79,7 @@ public class PostmanEchoIntegrationTest extends BaseApiTest {
 Call flow: `call()` → `ApiRequestBuilder` → `UrlResolver` → `RestAssuredHttpClient` → `CorrelationIdFilter`.
 Allure HTTP steps are attached automatically by `AllureHttpFilter`. Do **not** add `Allure.step()` manually — `AllureAspectJ` LTW generates assertion steps automatically.
 
-> The source build for 1.1.1 adds `ApiRequestBuilder.body(Object)` and `ApiResponse.required(path, type)`. The published 1.1.0 bundle lacks both methods.
+> Version 1.1.1 adds `ApiRequestBuilder.body(Object)` and `ApiResponse.required(path, type)`. Existing tests can upgrade from 1.1.0 without changing their request or response code.
 
 Explicit-null rule — no hidden transformations: `.query()`, `.pathParam()`, `.header()` send `null` as the literal string `"null"`; `.bodyField()` writes a field as JSON `null`; `.body(null)` writes root JSON `null`. Without either body setter, no body is sent. `.body(Map.of())` sends `{}`, and `.body("")` sends a JSON string. Use `.body(Map.of("name", "example"))` for a complete body; it also accepts POJOs, JSON nodes, lists, and scalars. Repeated `.body()` calls replace the whole body. Mixing `.body()` with `.bodyField()` in either order throws `IllegalStateException`.
 

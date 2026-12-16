@@ -393,7 +393,7 @@
     <code>.bodyField(k, null)</code> writes JSON <code>null</code>; an empty value is sent empty.
     The only way to omit a parameter is to not call the setter.</p>
 
-  <p>The 1.1.1 source build adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Both require a newer build than 1.1.0.</p>
+  <p>Version 1.1.1 adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Existing tests can upgrade from 1.1.0 without changing their request or response code.</p>
   <p>Body choices: with neither body setter there is no body; <code>.body(null)</code> sends root JSON <code>null</code>; <code>.body(Map.of())</code> sends <code>{}</code>; <code>.body("")</code> sends <code>""</code>. Mixing <code>.body()</code> and <code>.bodyField()</code> in either order throws <code>IllegalStateException</code> before changing the existing body.</p>
 
   <p><strong>Request-body serialization (1.1.0):</strong> <code>.bodyField()</code> values are written by the

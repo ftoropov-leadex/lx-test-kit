@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * BigDecimal round-trip proof (task A7): dataset parse keeps the exact written decimal
@@ -166,10 +167,13 @@ public class ExtractTestDataTest {
         request(HttpVerb.POST).body(Map.of()).send();
         request(HttpVerb.POST).body(List.of()).send();
         request(HttpVerb.POST).body("").send();
+        request(HttpVerb.POST).body("hello").send();
+        request(HttpVerb.POST).body(null).body(42).send();
+        request(HttpVerb.POST).body(List.of(1, 2)).send();
         request(HttpVerb.POST).body("old").body(JsonNodeFactory.instance.objectNode().put("name", "new")).send();
         request(HttpVerb.POST).body(Map.of("old", true)).body(null).send();
         request(HttpVerb.POST).body(new Person("Ada")).send();
-        assertThat(capturedBodies).containsExactly("", "null", "{}", "[]", "\"\"",
+        assertThat(capturedBodies).containsExactly("", "null", "{}", "[]", "\"\"", "\"hello\"", "42", "[1,2]",
                 "{\"name\":\"new\"}", "null", "{\"name\":\"Ada\"}");
     }
 
@@ -177,18 +181,20 @@ public class ExtractTestDataTest {
     public void mixingBodySettersPreservesOriginalBody() {
         capturedBodies.clear();
         ApiRequestBuilder<String> complete = request(HttpVerb.POST).body(null);
-        assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> complete.bodyField("lost", true)))
+        assertThatThrownBy(() -> complete.bodyField("lost", true))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("bodyField").hasMessageContaining("body()");
         complete.send();
 
         ApiRequestBuilder<String> completeMap = request(HttpVerb.POST).body(Map.of("kept", true));
-        assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> completeMap.bodyField("lost", true)))
+        assertThatThrownBy(() -> completeMap.bodyField("lost", true))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("bodyField").hasMessageContaining("body()");
         completeMap.send();
 
         ApiRequestBuilder<String> fields = request(HttpVerb.POST).bodyField("first", 1)
                 .bodyField("second", null).bodyField("first", 2);
-        assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> fields.body(Map.of("lost", true))))
+        assertThatThrownBy(() -> fields.body(Map.of("lost", true)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("bodyField").hasMessageContaining("body()");
+        assertThatThrownBy(() -> fields.body(null))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("bodyField").hasMessageContaining("body()");
         fields.send();
         assertThat(capturedBodies).containsExactly("null", "{\"kept\":true}", "{\"first\":2,\"second\":null}");

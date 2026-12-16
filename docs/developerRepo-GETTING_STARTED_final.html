@@ -320,6 +320,7 @@
   </div>
 
   <!-- ════════════ 0. Prerequisites ════════════ -->
+  <p>The 1.1.1 source build adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Both require a newer build than 1.1.0.</p>
   <p><strong>Request body contract:</strong> <code>ApiRequestBuilder.body(Object)</code> sends a complete JSON value through the existing Jackson HTTP client; for example, <code>call("create-item", String.class).body(Map.of("name", "example")).send()</code>. With no body setter the request has no body, <code>body(null)</code> sends root JSON <code>null</code>, and an empty map sends <code>{}</code>. Mixing <code>body()</code> with <code>bodyField()</code> throws <code>IllegalStateException</code>.</p>
 
   <h2 id="s0"><span class="step-num">0</span> Prerequisites</h2>
@@ -667,7 +668,7 @@
 
   <!-- ════════════ Quick reference ════════════ -->
   <h2 id="ref">Quick reference</h2>
-  <p><code>ApiResponse.required("result.id", String.class)</code> extracts a value for a later request
+  <p><code>response.required("result.id", String.class)</code> extracts a value for a later request
     from a response read as <code>JsonNode.class</code>. Check HTTP status first. Dot paths name object
     fields, including numeric keys; arrays are unsupported. Missing, null, blank, and unconvertible
     values fail with the path, type, and raw body. Conversion uses

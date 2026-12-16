@@ -25,25 +25,44 @@ public class ApiResponseRequiredTest {
     @Test
     public void rejectsInvalidArguments() throws Exception {
         var response = response("{\"a\":{\"b\":1},\"items\":[{\"id\":1}]}");
-        for (String path : new String[]{"", " ", "a..b", "a.", "items[0].id"}) {
+        for (String path : new String[]{"", " ", ".a", "a..b", "a."}) {
             assertThatThrownBy(() -> response.required(path, String.class))
                     .isInstanceOf(IllegalArgumentException.class);
         }
         assertThatThrownBy(() -> response.required(null, String.class)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> response.required("a.b", null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> response.required("items[0].id", String.class))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("items[0].id").hasMessageContaining("array indexing");
         assertThatThrownBy(() -> response.required("items.0.id", String.class))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("array indexing");
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("array indexing")
+                .hasMessageContaining("items.0.id").hasMessageContaining("String").hasMessageContaining(response.rawBody());
     }
 
     @Test
     public void reportsMissingAndBlankValues() throws Exception {
         String json = "{\"a\":{\"nullValue\":null,\"empty\":\"\",\"spaces\":\"  \"}}";
         var response = response(json);
-        for (String path : new String[]{"a.absent", "missing.value", "a.nullValue", "a.empty", "a.spaces"}) {
+        for (String path : new String[]{"a.absent", "missing.value", "a.nullValue"}) {
             assertThatThrownBy(() -> response.required(path, String.class))
                     .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("missing or null")
                     .hasMessageContaining(path).hasMessageContaining("String").hasMessageContaining(json);
         }
+        for (String path : new String[]{"a.empty", "a.spaces"}) {
+            assertThatThrownBy(() -> response.required(path, Integer.class))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("blank string")
+                    .hasMessageContaining(path).hasMessageContaining("Integer").hasMessageContaining(json);
+        }
+    }
+
+    @Test
+    public void rejectsNullReturnedByConversion() throws Exception {
+        var response = response("{\"result\":{\"id\":42}}");
+        // Jackson deserializes any value into Void as Java null.
+        assertThatThrownBy(() -> response.required("result.id", Void.class))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("conversion returned null")
+                .hasMessageContaining("result.id").hasMessageContaining("Void").hasMessageContaining(response.rawBody());
     }
 
     @Test

@@ -327,7 +327,7 @@
   <p><strong>Conduit principle (1.0.9):</strong> the framework is a faithful conduit to REST Assured —
     anything the library can transmit, the DSL transmits verbatim, on every HTTP method. The framework
     adds zero value/policy guards, and nothing accepted by the DSL is silently dropped.
-    <code>.query()</code>, <code>.header()</code>, and <code>.bodyField()</code> are transmittable on
+    <code>.query()</code>, <code>.header()</code>, <code>.bodyField()</code> and <code>.body()</code> are transmittable on
     GET, POST, PUT, PATCH, and DELETE alike — a query string on a POST or a body on a DELETE goes on
     the wire exactly as written.</p>
 
@@ -393,6 +393,7 @@
     <code>.bodyField(k, null)</code> writes JSON <code>null</code>; an empty value is sent empty.
     The only way to omit a parameter is to not call the setter.</p>
 
+  <p>The 1.1.1 source build adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Both require a newer build than 1.1.0.</p>
   <p>Body choices: with neither body setter there is no body; <code>.body(null)</code> sends root JSON <code>null</code>; <code>.body(Map.of())</code> sends <code>{}</code>; <code>.body("")</code> sends <code>""</code>. Mixing <code>.body()</code> and <code>.bodyField()</code> in either order throws <code>IllegalStateException</code> before changing the existing body.</p>
 
   <p><strong>Request-body serialization (1.1.0):</strong> <code>.bodyField()</code> values are written by the
@@ -404,6 +405,9 @@
     <code>null</code>, maps, lists/arrays, POJOs) plus the <code>java.time</code> types registered by
     <code>JavaTimeModule</code> — <code>jackson-datatype-jdk8</code> is not registered, so an
     <code>Optional</code> in a body serializes as a bean, not unwrapped.</p>
+
+  <h3 id="required-response-values">Required response values</h3>
+  <p>After checking the HTTP status of a response read as <code>JsonNode.class</code>, use <code>String id = response.required("result.id", String.class)</code> for the next request. Dot paths select object fields, including numeric names. Array indexing is unsupported. Missing, null, blank or unconvertible values raise <code>IllegalStateException</code> with the path, expected type, reason and raw body. Conversion uses <code>JacksonProvider.defaultMapper()</code> even for a tree read with a custom mapper. Use <code>ApiResponseAssert</code> for contract checks.</p>
 
   <!-- ════════════ API Response DSL ════════════ -->
   <h2 id="api-response-dsl" class="heading-wrapper"><a href="#api-response-dsl" class="heading-anchor">#</a>API Response DSL</h2>

@@ -600,6 +600,7 @@ public void customerHasExpectedStatus(DataRow row) {
       To omit a parameter, don't call the setter.</li>
   </ul>
 
+  <p>The 1.1.1 source build adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Both require a newer build than 1.1.0.</p>
   <p>For a complete JSON payload, use <code>call("create-item", String.class).body(Map.of("name", "example")).send()</code>. With neither body setter there is no body; <code>.body(null)</code> sends root JSON <code>null</code>, while <code>.body(Map.of())</code> sends <code>{}</code>. Repeated <code>.body()</code> calls replace the payload. Mixing <code>.body()</code> and <code>.bodyField()</code> in either order throws <code>IllegalStateException</code>.</p>
 
   <p><strong>Fake data (1.0.9).</strong> Random test values come from the framework's <code>Fake</code>

@@ -10,10 +10,12 @@ import io.leadex.aqa.config.EnvResolver;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Extracts test data from a JSON dataset file (classpath resource in the consumer repo)
@@ -73,6 +75,21 @@ public final class ExtractTestData {
             .build();
 
     private ExtractTestData() {}
+
+    /**
+     * Selects named rows in file order after loading the full dataset. Unknown names
+     * and unnamed rows are skipped. Duplicate selectors are invalid. An explicit
+     * empty selector array selects nothing; use {@link #from(String)} for all rows.
+     */
+    public static Object[][] from(String classpathResource, String... caseNames) {
+        Set<String> wanted = Set.of(caseNames);
+        return Arrays.stream(from(classpathResource))
+                .filter(entry -> {
+                    String name = ((DataRow) entry[0]).caseName();
+                    return name != null && wanted.contains(name);
+                })
+                .toArray(Object[][]::new);
+    }
 
     /**
      * Loads a JSON array of flat-keyed objects from the test classpath and returns

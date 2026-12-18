@@ -1,0 +1,6 @@
+[
+  {"caseName":"a"},
+  {"unnamed":true},
+  {"caseName":"b","nested":{"item":null},"generated":"#{numerify '######'}"},
+  {"caseName":"c"}
+]

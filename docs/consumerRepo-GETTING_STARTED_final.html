@@ -466,8 +466,7 @@ git init</code></pre>
       <p><strong>Shared suite-support (inherited)</strong> — <code>test-suites/src/main/java/.../support/</code>: the umbrella
       project <code>:test-suites</code> carries its own main source set, and every suite receives it through an inherited
       <code>testImplementation(project(":test-suites"))</code>. Nothing to declare per suite. This is where cross-suite
-      test-support mechanisms live — <code>ChainContext</code> (the <code>ITestContext</code> handle for chained classes)
-      and <code>PrecondUid</code> (unique client-supplied inputs), both used by precondition-based tests below.</p>
+      test-support mechanisms live, including unique input generation.</p>
     </li>
   </ol>
 
@@ -600,6 +599,17 @@ public void customerHasExpectedStatus(DataRow row) {
       To omit a parameter, don't call the setter.</li>
   </ul>
 
+  <p><strong>Upgrading to 1.2.0</strong><br><code>hasValue(null)</code> matches only an explicit JSON null. Allure shows <code>value is null</code> and <code>value is 'null'</code> for JSON null and the string respectively. Missing paths always fail equality. Containers never equal their serialized text. BigDecimal comparison ignores scale. <code>isNotBlank()</code> requires text. Field checks <code>isEmpty()</code> and <code>isNotEmpty()</code> accept only strings, arrays and objects. Whitespace counts as text and null entries count toward size. Missing, null, numeric and boolean values fail both checks. Body-level <code>isNotEmpty()</code> still requires a nonempty array.</p>
+  <p>Use suite-local schemas for structure, cardinality, formats and allowed sets. Require an array in Schema before using <code>isEmpty()</code> to expect an empty list. Use suite-local snapshots for repeatable responses, including stable errors with an agreed timestamp regex. Extra object properties are allowed recursively. Array length and order must match. Keep status, business values and dynamic comparisons visible in the DSL. Report gaps to the framework owner. Keep manual checks out of tests and fixtures.</p>
+  <p>Both iterators resolve a dotted path relative to the current body and return the parent. Empty collections run zero callbacks. A missing, null or wrong container fails. The first failed check retains its cause and path. Allure nests <code>element [0]</code> under <code>each array element of 'items'</code> and <code>field 'self'</code> under <code>each object value of 'links'</code>. The leaf <code>path segment [1] equals '007'</code> compares a complete nonempty raw URI segment. Count from zero after one leading slash. Interior empty segments retain their positions. Authority, query and fragment are excluded. Escapes and leading zeros stay intact.</p>
+  <p><code>ExtractTestData.from(DATASET)</code> loads every row. <code>ExtractTestData.from(DATASET, "open", "closed")</code> validates and resolves the full file first, then selects named rows in file order. Unnamed rows and unknown selectors are skipped. Duplicate selectors fail. Zero matches or an explicit empty selector array produce zero rows. Check actual invocation counts.</p>
+  <p><code>String.class</code> returns raw text. Typed calls decode JSON and <code>+json</code> media types at any status and attempt JSON when Content-Type is absent. Blank or explicitly non-JSON responses return a Java null body with status and raw text intact. A JSON literal null read as <code>JsonNode.class</code> yields NullNode. Invalid JSON, trailing content and mapping errors fail in <code>send()</code> with HTTP context and the Jackson cause. Check status before <code>required()</code>. Retry policy is unchanged. <code>SplunkSupport.client()</code> caches successful construction only. Each missing configuration error names its variable.</p>
+  <pre data-lang="java"><code>ApiResponseAssert.assertThat(response).hasStatus(200)
+    .body(b -&gt; b.field("error", f -&gt; f.hasValue(null))
+        .field("warnings", f -&gt; f.isEmpty())
+        .eachArrayElement("items", item -&gt; item.field("id", f -&gt; f.hasValue("007")))
+        .eachObjectValue("links", link -&gt; link.hasPathSegment(1, "007")));</code></pre>
+
   <p>Version 1.1.1 adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Existing tests can upgrade from 1.1.0 without changing their request or response code.</p>
   <p>For a complete JSON payload, use <code>call("create-item", String.class).body(Map.of("name", "example")).send()</code>. With neither body setter there is no body; <code>.body(null)</code> sends root JSON <code>null</code>, while <code>.body(Map.of())</code> sends <code>{}</code>. Repeated <code>.body()</code> calls replace the payload. Mixing <code>.body()</code> and <code>.bodyField()</code> in either order throws <code>IllegalStateException</code>.</p>
 
@@ -613,80 +623,9 @@ public void customerHasExpectedStatus(DataRow row) {
     Fake data generation</a>.</p>
 
   <!-- ════════════ Precondition-based tests ════════════ -->
-  <h2>Precondition-based tests (<code>@BeforeMethod</code> + <code>ChainContext</code>)</h2>
-
-  <p>Some endpoints need an entity that must already exist — registering an account for a customer created moments
-  earlier. The consumer repo creates it inside the test class via an internal API call, not via fixtures, seeded data,
-  or a CI pre-task.</p>
-
-  <p>A <strong>precondition</strong> is an optional <code>@BeforeMethod(alwaysRun = true)</code> that:</p>
-
-  <ol>
-    <li><strong>loads its input.</strong> An <em>entity-creating</em> precondition (one that POSTs a new
-      customer/account) reads its <strong>own single-row dataset</strong> through the framework loader —
-      <code>(DataRow) ExtractTestData.from(PRECOND_DATASET)[0][0]</code> — never a raw file read, because DataFaker
-      <code>#{...}</code> placeholders resolve only at <code>ExtractTestData.from()</code> load time. The
-      <code>@DataProvider</code> stays the single entry point for the <em>test method's</em> data;</li>
-    <li><strong>calls the endpoint</strong> through the normal <code>call()</code> machinery — cross-domain setup
-      endpoints are registered once under the <code>shared.endpoints.*</code> namespace;</li>
-    <li><strong>extracts server-minted values</strong> (<code>cif</code>, <code>accountNumber</code>,
-      <code>IBAN</code>, …) from the <strong>response</strong> into instance fields. They are used verbatim afterwards —
-      never re-derived client-side, never searched for later in Splunk or the target system;</li>
-    <li><strong>fails loud.</strong> A non-200 or a missing field throws <code>IllegalStateException</code> carrying the
-      full raw body, and every created value is logged via SLF4J. Setup traffic never reaches the Allure report, so the
-      exception text and that log line are the only diagnostics.</li>
-  </ol>
-
-  <p>Read a setup response as <code>JsonNode.class</code>, check HTTP status, then extract a required value:
-    <code>String id = response.required("result.id", String.class)</code>. Dot paths address object fields
-    (numeric field names are allowed); array indexing is unsupported. Missing, null, blank, or unconvertible
-    values fail with the path, expected type, and raw response in the exception. Conversion uses the framework's
-    default Jackson mapper, including when a custom client mapper read the JSON tree. Use
-    <code>ApiResponseAssert</code> for contract checks.</p>
-
-  <p><code>@BeforeMethod</code> runs before <strong>every dataset row and every retried invocation</strong> — each
-  attempt gets a fresh entity. That is deliberate: retries become self-healing, with no dependence on a fixture a failed
-  attempt may have consumed. There is no teardown; created data accumulates and is the environment owners' concern.</p>
-
-  <p><strong>Dataset rules.</strong> One dataset per test-class — never shared between classes. Where possible the
-  dataset carries the <strong>whole JSON payload body</strong> (<code>"payload": { … }</code>), so the test copies it
-  into a mutable map and overrides only the runtime-injected keys; that keeps field-mapping code out of the test. An
-  entity-creating precondition gets its own precondition-specific dataset. Simple precondition keys (standalone
-  fallbacks, no entity creation) may live in the test-class dataset.</p>
-
-  <p><strong>Chaining between classes.</strong> When class B needs a value minted by class A's precondition, the
-  hand-off is <code>ChainContext</code> — a thin wrapper over TestNG <code>ITestContext</code> attributes: memory only,
-  dies with the test JVM, later publishes overwrite earlier ones. The producer publishes; the consumer reads with a
-  dataset fallback so the class still runs standalone:</p>
-
-  <pre data-lang="java"><code>// producer — after extracting it from the create-customer response
-ChainContext.put(ctx, "cif", cif);
-
-// consumer — chain mode wins in-session, the precondition dataset is the standalone fallback
-cif = ChainContext.find(ctx, "cif")
-        .orElse(precondRow.getString("cif"));</code></pre>
-
-  <p>Ordering is load-bearing: chained classes are listed <strong>producers first</strong> in
-  <code>testng-&lt;suite-name&gt;.xml</code> and rely on TestNG's declaration order. Mark the chain block in the XML, and
-  never reorder it or insert classes ahead of it. For the same reason a suite containing preconditions must
-  <strong>never enable TestNG parallel mode</strong> — these classes are stateful by design.</p>
-
-  <p><strong>Unique client-supplied inputs.</strong> Where the API demands a unique value the client must supply (a
-  passport uid, a short name), use <code>PrecondUid.unique()</code> — a random 13-digit string. It is deliberately
-  <em>not</em> clock-derived: CI runs suites as a matrix on parallel runners with no concurrency cap, so a
-  timestamp-only value could collide across JVMs minting ids in the same millisecond. Expectations must be computed from
-  the <strong>server echo</strong>, never from the sent input, so the generated format never leaks into an
-  assertion:</p>
-
-  <pre data-lang="java"><code>String uidValue = PrecondUid.unique();
-payload.put("UidValue", uidValue);
-payload.put("SName", "TEST" + uidValue);
-// …after the call: what the response must show, taken from what the server actually stored
-expectedUidValue = customerFull.path("Nationality").asText()
-        + customerFull.path("UidValue").asText();</code></pre>
-
-  <p>Reference implementations in <code>test-storage-bae</code>: <code>IpsRegisterIndividualTest</code> (producer) and
-  <code>IpsRegisterIndCustAccountTest</code> (consumer with dataset fallback).</p>
+  <h2>Precondition-based tests</h2>
+  <p>Use <code>@BeforeMethod</code> for each invocation. If setup creates an entity, load its own single-row dataset through <code>ExtractTestData.from(PRECOND_DATASET)</code>. Read the current provider row for simple inputs. Pass server-issued identifiers unchanged to the next request. Apply mandatory checks in both setup and cleanup, preserving deliberately tolerant resets.</p>
+  <p>Keep each test class independent of XML ordering. Prepare state in <code>@BeforeMethod</code> using the current row or a dedicated creation dataset. Use <code>call(...).send()</code> for HTTP requests. Assert mandatory statuses through <code>ApiResponseAssert</code> before extracting server values with <code>required()</code>. Use invocation-local state and restore it in <code>@AfterMethod</code> where needed. Allure keeps fixture requests and checks in Set up and Tear down around the Test body. Run stateful classes sequentially.</p>
 
   <!-- ════════════ 6. Set the runtime env vars ════════════ -->
   <h2><span class="step-num">6</span> Set the runtime env vars</h2>

@@ -320,6 +320,19 @@
   </div>
 
   <!-- ════════════ 0. Prerequisites ════════════ -->
+  <p><strong>Upgrading to 1.2.0</strong><br><code>hasValue(null)</code> matches only an explicit JSON null. Allure shows <code>value is null</code> and <code>value is 'null'</code> for JSON null and the string respectively. Missing paths always fail equality. Containers never equal their serialized text. BigDecimal comparison ignores scale. <code>isNotBlank()</code> requires text. Field checks <code>isEmpty()</code> and <code>isNotEmpty()</code> accept only strings, arrays and objects. Whitespace counts as text and null entries count toward size. Missing, null, numeric and boolean values fail both checks. Body-level <code>isNotEmpty()</code> still requires a nonempty array.</p>
+  <p>Use suite-local schemas for structure, cardinality, formats and allowed sets. Require an array in Schema before using <code>isEmpty()</code> to expect an empty list. Use suite-local snapshots for repeatable responses, including stable errors with an agreed timestamp regex. Extra object properties are allowed recursively. Array length and order must match. Keep status, business values and dynamic comparisons visible in the DSL. Report gaps to the framework owner. Keep manual checks out of tests and fixtures.</p>
+  <p>Both iterators resolve a dotted path relative to the current body and return the parent. Empty collections run zero callbacks. A missing, null or wrong container fails. The first failed check retains its cause and path. Allure nests <code>element [0]</code> under <code>each array element of 'items'</code> and <code>field 'self'</code> under <code>each object value of 'links'</code>. The leaf <code>path segment [1] equals '007'</code> compares a complete nonempty raw URI segment. Count from zero after one leading slash. Interior empty segments retain their positions. Authority, query and fragment are excluded. Escapes and leading zeros stay intact.</p>
+  <p><code>ExtractTestData.from(DATASET)</code> loads every row. <code>ExtractTestData.from(DATASET, "open", "closed")</code> validates and resolves the full file first, then selects named rows in file order. Unnamed rows and unknown selectors are skipped. Duplicate selectors fail. Zero matches or an explicit empty selector array produce zero rows. Check actual invocation counts.</p>
+  <p><code>String.class</code> returns raw text. Typed calls decode JSON and <code>+json</code> media types at any status and attempt JSON when Content-Type is absent. Blank or explicitly non-JSON responses return a Java null body with status and raw text intact. A JSON literal null read as <code>JsonNode.class</code> yields NullNode. Invalid JSON, trailing content and mapping errors fail in <code>send()</code> with HTTP context and the Jackson cause. Check status before <code>required()</code>. Retry policy is unchanged. <code>SplunkSupport.client()</code> caches successful construction only. Each missing configuration error names its variable.</p>
+  <pre data-lang="java"><code>ApiResponseAssert.assertThat(response).hasStatus(200)
+    .body(b -&gt; b.field("error", f -&gt; f.hasValue(null))
+        .field("warnings", f -&gt; f.isEmpty())
+        .eachArrayElement("items", item -&gt; item.field("id", f -&gt; f.hasValue("007")))
+        .eachObjectValue("links", link -&gt; link.hasPathSegment(1, "007")));</code></pre>
+
+  <p>Keep the assertion scope in test-support and the entry step in reporting. The private <code>BodyAssert.visitEntry</code> boundary is woven by <code>AllureAspectJ</code>. Run <code>./gradlew :framework-reporting:test --rerun-tasks</code> and compare raw steps with a fresh Allure report after changing navigation.</p>
+
   <p>Version 1.1.1 adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Existing tests can upgrade from 1.1.0 without changing their request or response code.</p>
   <p><strong>Request body contract:</strong> <code>ApiRequestBuilder.body(Object)</code> sends a complete JSON value through the existing Jackson HTTP client; for example, <code>call("create-item", String.class).body(Map.of("name", "example")).send()</code>. With no body setter the request has no body, <code>body(null)</code> sends root JSON <code>null</code>, and an empty map sends <code>{}</code>. Mixing <code>body()</code> with <code>bodyField()</code> throws <code>IllegalStateException</code>.</p>
 
@@ -693,7 +706,7 @@ git push --atomic origin main "refs/tags/v$version"</code></pre>
   </blockquote>
 
   <div class="footer">
-    Framework repository · <code>lx-test-kit</code> · group <code>systems.leadex.lxtestkit</code> · v1.1.1
+    Framework repository · <code>lx-test-kit</code> · group <code>systems.leadex.lxtestkit</code> · v1.2.0
   </div>
 
 </div>

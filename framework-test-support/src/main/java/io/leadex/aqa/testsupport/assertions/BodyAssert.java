@@ -1,6 +1,7 @@
 package io.leadex.aqa.testsupport.assertions;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import io.leadex.aqa.testsupport.contracts.JsonSchemaContractValidator;
 import io.leadex.aqa.testsupport.contracts.SnapshotContractValidator;
 import org.assertj.core.api.AbstractAssert;
@@ -14,11 +15,9 @@ import java.util.function.Consumer;
  * All public methods are intercepted by {@code AllureAspectJ} via LTW — no manual
  * {@code Allure.step()} calls are needed.
  *
- * <p>Navigation methods ({@link #first(Consumer)}, {@link #at(int, Consumer)},
- * {@link #field(String, Consumer)}) run their assertions inside a lambda scope, producing nested
- * Allure steps. They never throw on their own. Assertions ({@link #isNotEmpty()},
- * {@link #hasField(String)}) fail with explicit messages. Field-level assertions fail inside
- * {@link FieldAssert}.
+ * <p>Navigation is relative to the current scope. {@link #field(String, Consumer)} tolerates a
+ * missing path until a terminal assertion runs. Indexed navigation checks bounds and iterators
+ * check the container type before visiting children. Empty collections run no callbacks.
  *
  * <p>{@link #matchesSchema(String)} and {@link #matchesSnapshot(String)} always operate on
  * {@code rawBody} — the full original response JSON — regardless of how deep navigation has gone.
@@ -97,7 +96,7 @@ public final class BodyAssert extends AbstractAssert<BodyAssert, JsonNode> {
             String key = property.getKey();
             String entry = key.matches("[a-zA-Z_][a-zA-Z_0-9]*")
                     ? location + "." + key
-                    : location + "[" + com.fasterxml.jackson.databind.node.TextNode.valueOf(key) + "]";
+                    : location + "[" + TextNode.valueOf(key) + "]";
             visitEntry("field '" + key + "'", entry, new FieldAssert(property.getValue(), entry), assertions);
         });
         return this;

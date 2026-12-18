@@ -25,7 +25,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("systems.leadex.lxtestkit:framework-bundle:1.1.1")
+    testImplementation("systems.leadex.lxtestkit:framework-bundle:1.2.0")
 }
 ```
 
@@ -79,6 +79,26 @@ public class PostmanEchoIntegrationTest extends BaseApiTest {
 Call flow: `call()` → `ApiRequestBuilder` → `UrlResolver` → `RestAssuredHttpClient` → `CorrelationIdFilter`.
 Allure HTTP steps are attached automatically by `AllureHttpFilter`. Do **not** add `Allure.step()` manually — `AllureAspectJ` LTW generates assertion steps automatically.
 
+### Upgrading to 1.2.0
+
+`hasValue(null)` matches only an explicit JSON null. Allure shows `value is null` and `value is 'null'` for JSON null and the string respectively. Missing paths always fail equality. Containers never equal their serialized text. BigDecimal comparison ignores scale. `isNotBlank()` requires text. Field checks `isEmpty()` and `isNotEmpty()` accept only strings, arrays and objects. Whitespace counts as text and null entries count toward size. Missing, null, numeric and boolean values fail both checks. Body-level `isNotEmpty()` still requires a nonempty array.
+
+Use suite-local schemas for structure, cardinality, formats and allowed sets. Require an array in Schema before using `isEmpty()` to expect an empty list. Use suite-local snapshots for repeatable responses, including stable errors with an agreed timestamp regex. Extra object properties are allowed recursively. Array length and order must match. Keep status, business values and dynamic comparisons visible in the DSL. Report gaps to the framework owner. Keep manual checks out of tests and fixtures.
+
+Both iterators resolve a dotted path relative to the current body and return the parent. Empty collections run zero callbacks. A missing, null or wrong container fails. The first failed check retains its cause and path. Allure nests `element [0]` under `each array element of 'items'` and `field 'self'` under `each object value of 'links'`. The leaf `path segment [1] equals '007'` compares a complete nonempty raw URI segment. Count from zero after one leading slash. Interior empty segments retain their positions. Authority, query and fragment are excluded. Escapes and leading zeros stay intact.
+
+`ExtractTestData.from(DATASET)` loads every row. `ExtractTestData.from(DATASET, "open", "closed")` validates and resolves the full file first, then selects named rows in file order. Unnamed rows and unknown selectors are skipped. Duplicate selectors fail. Zero matches or an explicit empty selector array produce zero rows. Check actual invocation counts.
+
+`String.class` returns raw text. Typed calls decode JSON and `+json` media types at any status and attempt JSON when Content-Type is absent. Blank or explicitly non-JSON responses return a Java null body with status and raw text intact. A JSON literal null read as `JsonNode.class` yields NullNode. Invalid JSON, trailing content and mapping errors fail in `send()` with HTTP context and the Jackson cause. Check status before `required()`. Retry policy is unchanged. `SplunkSupport.client()` caches successful construction only. Each missing configuration error names its variable.
+
+```java
+ApiResponseAssert.assertThat(response).hasStatus(200)
+    .body(b -> b.field("error", f -> f.hasValue(null))
+        .field("warnings", f -> f.isEmpty())
+        .eachArrayElement("items", item -> item.field("id", f -> f.hasValue("007")))
+        .eachObjectValue("links", link -> link.hasPathSegment(1, "007")));
+```
+
 > Version 1.1.1 adds `ApiRequestBuilder.body(Object)` and `ApiResponse.required(path, type)`. Existing tests can upgrade from 1.1.0 without changing their request or response code.
 
 Explicit-null rule — no hidden transformations: `.query()`, `.pathParam()`, `.header()` send `null` as the literal string `"null"`; `.bodyField()` writes a field as JSON `null`; `.body(null)` writes root JSON `null`. Without either body setter, no body is sent. `.body(Map.of())` sends `{}`, and `.body("")` sends a JSON string. Use `.body(Map.of("name", "example"))` for a complete body; it also accepts POJOs, JSON nodes, lists, and scalars. Repeated `.body()` calls replace the whole body. Mixing `.body()` with `.bodyField()` in either order throws `IllegalStateException`.
@@ -95,8 +115,8 @@ Entry point: `ApiResponseAssert.assertThat(response)`.
 |-------|------|
 | `ApiResponseAssert<T>` | Entry point. `hasStatus(int)`, `body(Consumer<BodyAssert>)`. Both return `SELF`. |
 | `AbstractApiResponseAssert` | Parses `rawBody` once (lazy-cached `JsonNode`). |
-| `BodyAssert` | `isNotEmpty()`, `hasField(dotPath)`, `matchesSchema(path)`, `matchesSnapshot(name)`, plus lambda-scoped navigation: `field(dotPath, Consumer<FieldAssert>)`, `at(int, Consumer<BodyAssert>)`, `first(Consumer<BodyAssert>)`. All return `BodyAssert`. |
-| `FieldAssert` | Terminal assertions: `hasValue(Object)`, `isNotBlank()`, `isNotEmpty()`, `isPresent()`. All return `this` (`FieldAssert`), so several checks chain per field inside the consumer (`f -> f.isNotBlank().hasValue(x)`). |
+| `BodyAssert` | `isNotEmpty()`, `hasField(dotPath)`, `matchesSchema(path)`, `matchesSnapshot(name)`, plus lambda-scoped navigation: `eachArrayElement(String, Consumer<BodyAssert>)`, `eachObjectValue(String, Consumer<FieldAssert>)`, `field(dotPath, Consumer<FieldAssert>)`, `at(int, Consumer<BodyAssert>)`, `first(Consumer<BodyAssert>)`. All return `BodyAssert`. |
+| `FieldAssert` | Terminal assertions: `hasValue(Object)`, `isNotBlank()`, `isEmpty()`, `isNotEmpty()`, `hasPathSegment(int, String)`, `isPresent()`. All return `this` (`FieldAssert`), so several checks chain per field inside the consumer (`f -> f.isNotBlank().hasValue(x)`). |
 
 Navigation is **lambda-scoped**: `field`/`at`/`first` take a `Consumer` and run their assertions inside their own execution window, so the Allure report nests steps — `body > field 'Code' > value is '0'` — instead of rendering siblings. Example:
 
@@ -107,7 +127,7 @@ ApiResponseAssert.assertThat(response)
                 .field("user.name", f -> f.isNotBlank()));
 ```
 
-Array roots guard with `isNotEmpty()` before `first`/`at`:
+Array roots can use a separate nonempty step. Both `first` and `at` check the index themselves.
 
 ```java
 ApiResponseAssert.assertThat(response)

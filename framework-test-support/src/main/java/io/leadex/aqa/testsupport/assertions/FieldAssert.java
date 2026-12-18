@@ -51,6 +51,8 @@ public final class FieldAssert extends AbstractAssert<FieldAssert, JsonNode> {
     /**
      * Asserts the field exists and its value equals {@code expected}.
      *
+     * A null expectation requires explicit JSON null. Missing paths always fail.
+     *
      * <p>Supports {@code String}, {@code Integer}/{@code int}, {@code Long}/{@code long},
      * {@code Double}/{@code double}, {@code Boolean}/{@code boolean}, and {@code BigDecimal}
      * comparisons via type-aware extraction from the {@link JsonNode}.

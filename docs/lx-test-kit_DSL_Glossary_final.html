@@ -393,6 +393,17 @@
     <code>.bodyField(k, null)</code> writes JSON <code>null</code>; an empty value is sent empty.
     The only way to omit a parameter is to not call the setter.</p>
 
+  <p><strong>Upgrading to 1.2.0</strong><br><code>hasValue(null)</code> matches only an explicit JSON null. Allure shows <code>value is null</code> and <code>value is 'null'</code> for JSON null and the string respectively. Missing paths always fail equality. Containers never equal their serialized text. BigDecimal comparison ignores scale. <code>isNotBlank()</code> requires text. Field checks <code>isEmpty()</code> and <code>isNotEmpty()</code> accept only strings, arrays and objects. Whitespace counts as text and null entries count toward size. Missing, null, numeric and boolean values fail both checks. Body-level <code>isNotEmpty()</code> still requires a nonempty array.</p>
+  <p>Use suite-local schemas for structure, cardinality, formats and allowed sets. Require an array in Schema before using <code>isEmpty()</code> to expect an empty list. Use suite-local snapshots for repeatable responses, including stable errors with an agreed timestamp regex. Extra object properties are allowed recursively. Array length and order must match. Keep status, business values and dynamic comparisons visible in the DSL. Report gaps to the framework owner. Keep manual checks out of tests and fixtures.</p>
+  <p>Both iterators resolve a dotted path relative to the current body and return the parent. Empty collections run zero callbacks. A missing, null or wrong container fails. The first failed check retains its cause and path. Allure nests <code>element [0]</code> under <code>each array element of 'items'</code> and <code>field 'self'</code> under <code>each object value of 'links'</code>. The leaf <code>path segment [1] equals '007'</code> compares a complete nonempty raw URI segment. Count from zero after one leading slash. Interior empty segments retain their positions. Authority, query and fragment are excluded. Escapes and leading zeros stay intact.</p>
+  <p><code>ExtractTestData.from(DATASET)</code> loads every row. <code>ExtractTestData.from(DATASET, "open", "closed")</code> validates and resolves the full file first, then selects named rows in file order. Unnamed rows and unknown selectors are skipped. Duplicate selectors fail. Zero matches or an explicit empty selector array produce zero rows. Check actual invocation counts.</p>
+  <p><code>String.class</code> returns raw text. Typed calls decode JSON and <code>+json</code> media types at any status and attempt JSON when Content-Type is absent. Blank or explicitly non-JSON responses return a Java null body with status and raw text intact. A JSON literal null read as <code>JsonNode.class</code> yields NullNode. Invalid JSON, trailing content and mapping errors fail in <code>send()</code> with HTTP context and the Jackson cause. Check status before <code>required()</code>. Retry policy is unchanged. <code>SplunkSupport.client()</code> caches successful construction only. Each missing configuration error names its variable.</p>
+  <pre data-lang="java"><code>ApiResponseAssert.assertThat(response).hasStatus(200)
+    .body(b -&gt; b.field("error", f -&gt; f.hasValue(null))
+        .field("warnings", f -&gt; f.isEmpty())
+        .eachArrayElement("items", item -&gt; item.field("id", f -&gt; f.hasValue("007")))
+        .eachObjectValue("links", link -&gt; link.hasPathSegment(1, "007")));</code></pre>
+
   <p>Version 1.1.1 adds <code>ApiRequestBuilder.body(Object)</code> and <code>ApiResponse.required(path, type)</code>. Existing tests can upgrade from 1.1.0 without changing their request or response code.</p>
   <p>Body choices: with neither body setter there is no body; <code>.body(null)</code> sends root JSON <code>null</code>; <code>.body(Map.of())</code> sends <code>{}</code>; <code>.body("")</code> sends <code>""</code>. Mixing <code>.body()</code> and <code>.bodyField()</code> in either order throws <code>IllegalStateException</code> before changing the existing body.</p>
 
@@ -478,6 +489,18 @@
     <td><code>.body(b -&gt; b.field("args.suite", f -&gt; f.hasValue("integration")))</code></td>
   </tr>
   <tr>
+    <td><code>.eachArrayElement()</code></td>
+    <td><code>BodyAssert</code> — Visit each array element in order.</td>
+    <td><code>String, Consumer&lt;BodyAssert&gt;</code></td>
+    <td><code>.eachArrayElement("items", item -&gt; item.hasField("id"))</code></td>
+  </tr>
+  <tr>
+    <td><code>.eachObjectValue()</code></td>
+    <td><code>BodyAssert</code> — Check every direct value including null and extra keys. Keys are literal.</td>
+    <td><code>String, Consumer&lt;FieldAssert&gt;</code></td>
+    <td><code>.eachObjectValue("links", link -&gt; link.isNotBlank())</code></td>
+  </tr>
+  <tr>
     <td><code>.hasField()</code></td>
     <td><code>BodyAssert</code> — Asserts a field exists and is non-null at the given dot-notation path. Structural check without value comparison.</td>
     <td><code>String</code></td>
@@ -491,7 +514,7 @@
   </tr>
   <tr>
     <td><code>.matchesSchema()</code></td>
-    <td><code>BodyAssert</code> — Validates the <em>structure</em> of the <strong>full original response JSON</strong> against a JSON Schema file on the classpath: field names, types, required-ness — <strong>field values are not compared</strong>.</td>
+    <td><code>BodyAssert</code> — Validates the <em>structure</em> of the <strong>full original response JSON</strong> against a JSON Schema file on the classpath: field names, types, required properties, formats and allowed values.</td>
     <td><code>String</code> — classpath-relative path</td>
     <td><code>.body(b -&gt; b.matchesSchema("schemas/postman-echo-get.schema.json"))</code><br>Typical use case: the response body must conform to the expected schema while its values vary run to run and need no validation. Not available on <code>FieldAssert</code>.</td>
   </tr>
@@ -499,7 +522,7 @@
     <td><code>.matchesSnapshot()</code></td>
     <td><code>BodyAssert</code> — Validates the <strong>full original response JSON</strong> against a golden-file snapshot by name: every field listed in the snapshot must match <strong>by exact value</strong> (extra response fields are ignored).</td>
     <td><code>String</code> — snapshot name</td>
-    <td><code>.body(b -&gt; b.matchesSnapshot("postman-echo-get"))</code><br>Practical only when the response is identical run to run without a single value difference — e.g. a fixed default error message; any run-varying value (server-minted ids, timestamps) makes a snapshot unusable. Not available on <code>FieldAssert</code>.</td>
+    <td><code>.body(b -&gt; b.matchesSnapshot("postman-echo-get"))</code><br>Use for repeatable responses. A timestamp may use an agreed JsonUnit regex. Unavailable on <code>FieldAssert</code>.</td>
   </tr>
   </tbody>
   </table>
@@ -525,19 +548,31 @@
   </tr>
   <tr>
     <td><code>.hasValue()</code></td>
-    <td><code>FieldAssert</code> — Asserts the field equals an expected value. Type-aware extraction: <code>String</code>, <code>Integer</code>/<code>int</code>, <code>Long</code>, <code>Double</code>, <code>Boolean</code>, <code>BigDecimal</code> (scale-insensitive — matches any numeric node).</td>
+    <td><code>FieldAssert</code> — Compares scalars or explicit JSON null. Type-aware extraction: <code>String</code>, <code>Integer</code>/<code>int</code>, <code>Long</code>, <code>Double</code>, <code>Boolean</code>, <code>BigDecimal</code> (scale-insensitive — matches any numeric node).</td>
     <td><code>Object</code></td>
     <td><code>.field("status", f -&gt; f.hasValue("created"))</code> / <code>.field("count", f -&gt; f.hasValue(3))</code></td>
   </tr>
   <tr>
+    <td><code>.isEmpty()</code></td>
+    <td><code>FieldAssert</code> — Expect zero characters, elements or properties. Allure shows <code>is empty</code>.</td>
+    <td><code>—</code></td>
+    <td><code>.field("warnings", f -&gt; f.isEmpty())</code></td>
+  </tr>
+  <tr>
+    <td><code>.hasPathSegment()</code></td>
+    <td><code>FieldAssert</code> — Compare a zero-based raw segment on a relative or absolute URI.</td>
+    <td><code>int, String</code></td>
+    <td><code>.field("link", f -&gt; f.hasPathSegment(1, "007"))</code></td>
+  </tr>
+  <tr>
     <td><code>.isNotBlank()</code></td>
-    <td><code>FieldAssert</code> — Asserts the field is a non-blank string. Fails on missing, null, empty, or whitespace-only.</td>
+    <td><code>FieldAssert</code> — Requires a non-blank string. Rejects missing, non-text and blank values.</td>
     <td>—</td>
     <td><code>.field("message", f -&gt; f.isNotBlank())</code></td>
   </tr>
   <tr>
     <td><code>.isNotEmpty()</code></td>
-    <td><code>FieldAssert</code> — Asserts the field is non-empty. For arrays: size &gt; 0. For strings: length &gt; 0. Fails on missing or null.</td>
+    <td><code>FieldAssert</code> — Requires a nonempty string, array or object. Allure shows “not empty”.</td>
     <td>—</td>
     <td><code>.field("tags", f -&gt; f.isNotEmpty())</code></td>
   </tr>
@@ -566,7 +601,7 @@
     <li><code>.hasStatus()</code> <strong>must</strong> be called before <code>.body()</code> when status is relevant.</li>
     <li><code>.body()</code> <strong>always requires a lambda</strong> — there is no short-form <code>.body().field(…)</code>. The lambda scope is what allows <code>AllureAspectJ</code> to wrap it as a collapsible nesting step in the Allure report HTML. Without nesting, a flat list of assertion steps makes it hard to tell which value is the field path versus the expected value.</li>
     <li><code>.field(dotPath, …)</code> <strong>never throws</strong> on missing nodes — only terminal assertions (<code>hasValue</code>, <code>isNotBlank</code>, etc.) fail.</li>
-    <li><code>.first()</code> / <code>.at()</code> require a non-empty array — guard with <code>.isNotEmpty()</code>.</li>
+    <li><code>.first()</code> / <code>.at()</code> check array bounds themselves.</li>
     <li><code>.matchesSchema()</code> / <code>.matchesSnapshot()</code> always validate the <strong>full original response body</strong>, regardless of navigation depth.</li>
     <li>Assertion chain must remain <strong>linear</strong> — no branching, no storing intermediate DSL objects.</li>
   </ul>
@@ -602,7 +637,13 @@ ApiResponseAssert.assertThat(response)
   <tbody>
   <tr>
     <td><code>.from()</code></td>
-    <td><code>ExtractTestData</code> — Extracts test data from a JSON array of flat-keyed objects (top-level keys are the fields a <code>DataRow</code> exposes; values may be any JSON, incl. nested objects/arrays) on the test classpath into a TestNG <code>@DataProvider</code> table — one <code>DataRow</code> per dataset object. A <code>{env}</code> token in the path resolves from <code>FRAMEWORK_ENV</code> (fail-fast, no fallback). Fails loud on duplicate JSON keys, non-object rows, and duplicate/blank <code>caseName</code>. An empty dataset returns zero rows (TestNG skips the test). String values containing DataFaker <code>#{...}</code> expressions are resolved once at load (see <a href="#fake-data-generation">Fake data generation</a>). Never static-import <code>from</code>.</td>
+    <td><code>ExtractTestData</code> — Select by case name in file order.</td>
+    <td><code>String, String...</code></td>
+    <td><code>ExtractTestData.from(DATASET, "open", "closed")</code></td>
+  </tr>
+  <tr>
+    <td><code>.from()</code></td>
+    <td><code>ExtractTestData</code> — Extracts test data from a JSON array of flat-keyed objects (top-level keys are the fields a <code>DataRow</code> exposes; values may be any JSON, incl. nested objects/arrays) on the test classpath into a TestNG <code>@DataProvider</code> table — one <code>DataRow</code> per dataset object. A <code>{env}</code> token in the path resolves from <code>FRAMEWORK_ENV</code> (fail-fast, no fallback). Fails loud on duplicate JSON keys, non-object rows, and duplicate/blank <code>caseName</code>. An empty dataset produces zero invocations and may report zero skips. String values containing DataFaker <code>#{...}</code> expressions are resolved once at load (see <a href="#fake-data-generation">Fake data generation</a>). Never static-import <code>from</code>.</td>
     <td><code>String</code> classpath resource</td>
     <td><code>ExtractTestData.from("data/{env}/customers.json")</code>
       <pre><code><span class="tok-cmt">// data/uat/customers.json</span>

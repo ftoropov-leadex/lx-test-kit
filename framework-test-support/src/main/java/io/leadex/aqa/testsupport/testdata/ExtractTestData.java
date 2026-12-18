@@ -119,7 +119,7 @@ public final class ExtractTestData {
      * @param classpathResource dataset path on the test classpath; may contain the
      *                          {@code {env}} token (resolved from {@code FRAMEWORK_ENV})
      * @return one single-element {@code Object[]} (a {@link DataRow}) per dataset row,
-     *         in file order; an empty dataset returns zero rows (TestNG skips the test)
+     *         in file order; an empty dataset returns zero rows and no test invocations
      * @throws IllegalStateException if {@code FRAMEWORK_ENV} is required but unset,
      *                               the resource is missing, the JSON is malformed, a
      *                               placeholder expression is rejected, or a row

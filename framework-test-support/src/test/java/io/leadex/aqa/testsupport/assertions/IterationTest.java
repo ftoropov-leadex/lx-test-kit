@@ -72,6 +72,19 @@ public class IterationTest {
     }
 
     @Test
+    public void rejectsSwappedContainersAndLocatesNestedFailures() {
+        var result = response("{\"rows\":[{\"links\":{},\"groups\":[{\"id\":3}]}]}");
+        assertThatThrownBy(() -> result.body(b -> b.eachObjectValue("rows", f -> {})))
+                .isInstanceOf(AssertionError.class).hasMessageContainingAll("rows", "OBJECT", "ARRAY");
+        assertThatThrownBy(() -> result.body(b -> b.eachArrayElement("rows", row ->
+                row.eachArrayElement("links", item -> {}))))
+                .isInstanceOf(AssertionError.class).hasMessageContainingAll("rows[0].links", "ARRAY", "OBJECT");
+        assertThatThrownBy(() -> result.body(b -> b.eachArrayElement("rows", row ->
+                row.eachArrayElement("groups", group -> group.field("id", f -> f.hasValue(4))))))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("rows[0].groups[0].id");
+    }
+
+    @Test
     public void rawSegments() {
         for (String link : new String[]{"/orders/007", "orders/007", "https://example.invalid/orders/007/x?q#frag"}) {
             link(link).body(b -> b.field("url", f -> f.hasPathSegment(1, "007").isNotBlank()));

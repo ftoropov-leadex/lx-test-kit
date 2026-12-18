@@ -3,6 +3,7 @@ package io.leadex.aqa.http;
 import io.leadex.aqa.json.JacksonProvider;
 import io.leadex.aqa.model.ApiResponse;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
 import io.restassured.config.HeaderConfig;
@@ -15,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -85,10 +87,22 @@ public final class RestAssuredHttpClient implements HttpClient {
         };
 
         String rawBody = response.getBody() == null ? "" : response.getBody().asString();
-        ApiResponse<T> apiResponse = toApiResponse(response, rawBody, responseType);
+        Map<String, String> responseHeaders = new LinkedHashMap<>();
+        response.getHeaders().asList().forEach(header -> responseHeaders.put(header.getName(), header.getValue()));
+        String echoed = response.getHeader("x-correlation-id");
+        String correlationId = echoed != null ? echoed : CorrelationIdFilter.currentId();
+        if (echoed != null) {
+            String minted = CorrelationIdFilter.currentId();
+            if (minted != null && !echoed.equals(minted)) {
+                log.warn("Echoed x-correlation-id '{}' differs from the minted id '{}'", echoed, minted);
+            }
+        }
 
+        int status = response.statusCode();
+        long duration = response.time();
+        String contentType = response.getHeader("Content-Type");
         log.info("{} {} → {} ({}ms) [correlationId={}]",
-            request.method(), request.url(), apiResponse.statusCode(), apiResponse.durationMs(), apiResponse.correlationId());
+            request.method(), request.url(), status, duration, correlationId);
 
         if (log.isDebugEnabled()) {
             if (queryParams != null && !queryParams.isEmpty()) {
@@ -103,30 +117,22 @@ public final class RestAssuredHttpClient implements HttpClient {
             log.debug("  response body: {}", rawBody);
         }
 
-        return apiResponse;
-    }
-
-    private <T> ApiResponse<T> toApiResponse(Response response, String rawBody, Class<T> responseType) {
-        T body = deserializeBody(rawBody, responseType);
-        Map<String, String> headers = new LinkedHashMap<>();
-        response.getHeaders().asList().forEach(header -> headers.put(header.getName(), header.getValue()));
-        String echoed = headers.get("x-correlation-id");
-        String correlationId = echoed != null ? echoed : CorrelationIdFilter.currentId();
-        if (echoed != null) {
-            String minted = CorrelationIdFilter.currentId();
-            if (minted != null && !echoed.equals(minted)) {
-                log.warn("Echoed x-correlation-id '{}' differs from the minted id '{}'", echoed, minted);
-            }
+        T decoded;
+        try {
+            decoded = deserializeBody(rawBody, contentType, responseType);
+        } catch (JsonProcessingException cause) {
+            throw new IllegalStateException("""
+                    Unable to deserialize response as %s
+                    %s %s
+                    HTTP %d
+                    Content-Type: %s
+                    CorrelationId: %s
+                    Raw body: %s
+                    Cause: %s""".formatted(responseType.getSimpleName(), request.method(), request.url(),
+                    status, contentType == null ? "<absent>" : contentType, correlationId, rawBody,
+                    cause.getClass().getSimpleName()), cause);
         }
-
-        return new ApiResponse<>(
-            response.statusCode(),
-            headers,
-            body,
-            response.time(),
-            correlationId,
-            rawBody
-        );
+        return new ApiResponse<>(status, responseHeaders, decoded, duration, correlationId, rawBody);
     }
 
     /**
@@ -143,17 +149,22 @@ public final class RestAssuredHttpClient implements HttpClient {
         }
     }
 
-    private <T> T deserializeBody(String rawBody, Class<T> responseType) {
+    private <T> T deserializeBody(String rawBody, String contentType, Class<T> responseType)
+            throws JsonProcessingException {
         if (responseType == String.class) {
             return responseType.cast(rawBody);
         }
         if (rawBody == null || rawBody.isBlank()) {
             return null;
         }
-        try {
-            return objectMapper.readValue(rawBody, responseType);
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Unable to deserialize response body", exception);
+        if (contentType != null && !contentType.isBlank()) {
+            String mediaType = contentType.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+            if (!mediaType.equals("application/json") && !mediaType.endsWith("+json")) {
+                return null;
+            }
         }
+        return objectMapper.readerFor(responseType)
+                .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .readValue(rawBody);
     }
 }

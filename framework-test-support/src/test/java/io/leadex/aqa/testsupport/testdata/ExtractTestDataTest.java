@@ -1,10 +1,12 @@
 package io.leadex.aqa.testsupport.testdata;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.sun.net.httpserver.HttpServer;
 import io.leadex.aqa.config.EndpointDefinition;
 import io.leadex.aqa.config.HttpVerb;
 import io.leadex.aqa.http.RestAssuredHttpClient;
+import io.leadex.aqa.testsupport.assertions.ApiResponseAssert;
 import io.leadex.aqa.testsupport.client.ApiRequestBuilder;
 import io.restassured.builder.RequestSpecBuilder;
 import io.restassured.http.ContentType;
@@ -62,6 +64,14 @@ public class ExtractTestDataTest {
             exchange.sendResponseHeaders(200, ok.length);
             exchange.getResponseBody().write(ok);
             exchange.close();
+        });
+        server.createContext("/gateway", exchange -> {
+            try (exchange) {
+                byte[] html = "<html>timeout</html>".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "text/html");
+                exchange.sendResponseHeaders(504, html.length);
+                exchange.getResponseBody().write(html);
+            }
         });
         server.start();
         baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -228,6 +238,15 @@ public class ExtractTestDataTest {
         request(HttpVerb.GET).send();
         assertThat(capturedUri).isEqualTo("/capture");
         assertThat(capturedHeader).isNull();
+    }
+
+    @Test
+    public void gatewayStatusRemainsAssertable() {
+        var response = new ApiRequestBuilder<>(new RestAssuredHttpClient(new RequestSpecBuilder().build()),
+                baseUrl, new EndpointDefinition(HttpVerb.GET, "/gateway"), JsonNode.class).send();
+        ApiResponseAssert.assertThat(response).hasStatus(504);
+        assertThatThrownBy(() -> ApiResponseAssert.assertThat(response).hasStatus(200))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("504");
     }
 
     private ApiRequestBuilder<String> request(HttpVerb verb) {

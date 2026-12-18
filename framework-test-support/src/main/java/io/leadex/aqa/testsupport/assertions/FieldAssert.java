@@ -58,20 +58,27 @@ public final class FieldAssert extends AbstractAssert<FieldAssert, JsonNode> {
      * dataset decimals from {@code ExtractTestData}, which are always {@code BigDecimal}.
      */
     public FieldAssert hasValue(Object expected) {
+        String kind = switch (expected) {
+            case null -> "NULL";
+            case String ignored -> "STRING";
+            case Boolean ignored -> "BOOLEAN";
+            case Number ignored -> "NUMBER";
+            default -> expected.getClass().getSimpleName();
+        };
         if (actual.isMissingNode()) {
-            failWithMessage("Expected field '%s' to equal <%s> but field was missing", path, expected);
+            failWithMessage("Expected field '%s' to equal %s <%s> but field was missing", path, kind, expected);
         }
-        if (expected instanceof BigDecimal bd && actual.isNumber()) {
-            // compareTo is scale-insensitive; decimalValue() yields the canonical decimal
-            // (7.745, not the binary artifact), so response-side parsing needs no change
-            if (actual.decimalValue().compareTo(bd) != 0) {
-                failWithMessage("Expected field '%s' to equal <%s> but was <%s>", path, bd, actual.decimalValue());
-            }
-            return this;
-        }
-        Object actualValue = extractValue(actual);
-        if (!expected.equals(actualValue)) {
-            failWithMessage("Expected field '%s' to equal <%s> but was <%s>", path, expected, actualValue);
+        boolean matches = switch (expected) {
+            case null -> actual.isNull();
+            case String text -> text.equals(actual.textValue());
+            case Boolean flag -> actual.isBoolean() && flag == actual.booleanValue();
+            case BigDecimal decimal -> actual.isNumber() && decimal.compareTo(actual.decimalValue()) == 0;
+            case Number number -> number.equals(actual.numberValue());
+            default -> false;
+        };
+        if (!matches) {
+            failWithMessage("Expected field '%s' to equal %s <%s> but was %s <%s>",
+                    path, kind, expected, actual.getNodeType(), actual);
         }
         return this;
     }
@@ -84,11 +91,9 @@ public final class FieldAssert extends AbstractAssert<FieldAssert, JsonNode> {
         if (actual.isMissingNode()) {
             failWithMessage("Expected field '%s' to be non-blank but field was missing", path);
         }
-        if (actual.isNull()) {
-            failWithMessage("Expected field '%s' to be non-blank but was null", path);
-        }
-        if (actual.asText().isBlank()) {
-            failWithMessage("Expected field '%s' to be non-blank but was: '%s'", path, actual.asText());
+        if (!actual.isTextual() || actual.textValue().isBlank()) {
+            failWithMessage("Expected field '%s' to be non-blank text but was %s <%s>",
+                    path, actual.getNodeType(), actual);
         }
         return this;
     }
@@ -114,16 +119,5 @@ public final class FieldAssert extends AbstractAssert<FieldAssert, JsonNode> {
             failWithMessage("Expected field '%s' to be non-empty string but was empty", path);
         }
         return this;
-    }
-
-    // ── Internal ────────────────────────────────────────────────────────────
-
-    private Object extractValue(JsonNode node) {
-        if (node.isTextual())  return node.asText();
-        if (node.isBoolean())  return node.asBoolean();
-        if (node.isInt())      return node.asInt();
-        if (node.isLong())     return node.asLong();
-        if (node.isDouble())   return node.asDouble();
-        return node.toString();
     }
 }

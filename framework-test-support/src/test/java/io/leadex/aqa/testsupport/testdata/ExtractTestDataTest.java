@@ -40,6 +40,8 @@ public class ExtractTestDataTest {
 
     private static final String DATASET = "data/bigdecimal-rows.json";
 
+    private volatile String capturedUri;
+    private volatile String capturedHeader;
     private HttpServer server;
     private String baseUrl;
     private final List<String> capturedBodies = new CopyOnWriteArrayList<>();
@@ -50,6 +52,8 @@ public class ExtractTestDataTest {
     public void startMock() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/capture", exchange -> {
+            capturedUri = exchange.getRequestURI().toString();
+            capturedHeader = exchange.getRequestHeaders().getFirst("X-Value");
             capturedMethods.add(exchange.getRequestMethod());
             capturedContentTypes.add(exchange.getRequestHeaders().getFirst("Content-Type"));
             capturedBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
@@ -212,6 +216,18 @@ public class ExtractTestDataTest {
         assertThat(capturedBodies).containsExactly("{\"value\":1}", "{\"value\":1}",
                 "{\"value\":1}", "{\"value\":1}", "{\"value\":1}");
         assertThat(capturedContentTypes).allSatisfy(value -> assertThat(value).startsWith("application/json"));
+    }
+
+    @Test
+    public void explicitNullParametersReachTheWire() {
+        new ApiRequestBuilder<>(new RestAssuredHttpClient(new RequestSpecBuilder().build()),
+                baseUrl, new EndpointDefinition(HttpVerb.GET, "/capture/{id}"), String.class)
+                .pathParam("id", null).query("value", null).header("X-Value", null).send();
+        assertThat(capturedUri).isEqualTo("/capture/null?value=null");
+        assertThat(capturedHeader).isEqualTo("null");
+        request(HttpVerb.GET).send();
+        assertThat(capturedUri).isEqualTo("/capture");
+        assertThat(capturedHeader).isNull();
     }
 
     private ApiRequestBuilder<String> request(HttpVerb verb) {

@@ -307,6 +307,7 @@
   <!-- ── header ── -->
   <div class="doc-header">
     <h1>Getting Started — the Framework Repository</h1>
+    <p class="subtitle">Framework v1.2.0</p>
     <p class="subtitle">
       Step-by-step setup, from a bare machine to publishing a framework release. This repository
       (<code>lx-test-kit</code>) holds the reusable REST API testing framework. Consumer projects
@@ -562,21 +563,13 @@
     and are consumed by <code>build.gradle.kts</code> via <code>rootProject.version</code>.
   </p>
   <pre data-lang="properties"><code><span class="tok-prop">group</span><span class="tok-punc">=</span><span class="tok-val">systems.leadex.lxtestkit</span>
-<span class="tok-prop">version</span><span class="tok-punc">=</span><span class="tok-val">1.0.5</span>   <span class="tok-cmt"># ← bump this</span></code></pre>
+<span class="tok-prop">version</span><span class="tok-punc">=</span><span class="tok-val">1.2.0</span></code></pre>
+  <p>Before tagging, check that <code>gradle.properties</code>, the dependency example in
+    <code>README.md</code> and the version shown in the guides agree. Commit any changes
+    and verify the final build.</p>
   <blockquote class="warn">
-    <p><strong>GitHub Packages does not allow overwriting an existing version.</strong> Publishing the same
-    version twice fails. Increment the version immediately before publishing, after all development and
-    verification is done.</p>
-  </blockquote>
-  <p>
-    Bump the version number in <code>gradle.properties</code> and in any version strings in
-    <code>README.md</code>. Commit the change before publishing.
-  </p>
-  <blockquote class="warn">
-    <p><strong>The version shown in this guide (1.0.5) is for illustration only.</strong> The actual
-    framework version will differ. Always check the current version in
-    <code>gradle.properties</code> — it is the single source of truth for the
-    framework version; <code>README.md</code> only mirrors it in consumer dependency examples.</p>
+    <p>Check the release tag and all five package versions before publishing.
+      If the tag or any of the versions already exists, stop and inspect the existing release.</p>
   </blockquote>
 
   <!-- ════════════ 13. Publish to GitHub Packages ════════════ -->

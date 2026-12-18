@@ -322,6 +322,7 @@
   <!-- ── header ── -->
   <div class="doc-header">
     <h1>Getting Started — A consumer repository</h1>
+    <p class="subtitle">Framework v1.2.0</p>
     <p class="subtitle">
       Step-by-step setup, from a bare machine to a green test run. This repo holds <strong>tests</strong>;
       the framework (HTTP client, assertion DSL, Allure reporting, retry, TestNG listeners) ships as the
@@ -413,20 +414,13 @@ git init</code></pre>
   <!-- ════════════ 3. Pin the framework version ════════════ -->
   <h2><span class="step-num">3</span> Pin the framework version</h2>
 
-  <p>gradle.properties:</p>
-
-  <pre data-lang="properties"><code><span class="tok-prop">lxtestkit.version</span><span class="tok-punc">=</span><span class="tok-num">1.x.x</span></code></pre>
-
-  <p>Every suite pulls <code>framework-bundle:${lxtestkit.version}</code> via
-  test-suites/build.gradle.kts. Bump this one line when a new framework
-  version publishes, then Gradle-reload.</p>
-
-  <blockquote>
-    <p>Set the actual framework version at gradle.properties.</p>
-  </blockquote>
-
-  <p>No manual classpath tweaks, no local framework sources — the Gradle dependency declaration is the
-  single source of truth for which framework version your tests run against.</p>
+  <p>After verifying that all five 1.2.0 modules are available in GitHub Packages,
+    set the version in the consumer’s <code>gradle.properties</code> and reload Gradle.</p>
+  <pre data-lang="properties"><code><span class="tok-prop">lxtestkit.version</span><span class="tok-punc">=</span><span class="tok-num">1.2.0</span></code></pre>
+  <p>Every suite uses <code>framework-bundle:${lxtestkit.version}</code> through
+    <code>test-suites/build.gradle.kts</code>. To test a local candidate before publication, keep
+    the published version pinned and pass <code>"-PframeworkSource=Maven Local" -Plxtestkit.version=1.2.0</code>
+    to Gradle with the candidate’s Maven repository.</p>
 
   <!-- ════════════ 4. Verify the toolchain resolves ════════════ -->
   <h2><span class="step-num">4</span> Verify the toolchain resolves</h2>

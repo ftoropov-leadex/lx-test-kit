@@ -259,6 +259,7 @@ public class AllureAspectJ {
             case "hasValue"  -> args[0] == null ? "value is null" : "value is '" + args[0] + "'";
             case "isPresent" -> "is present";
             case "isNotBlank" -> "not blank";
+            case "isEmpty" -> "is empty";
             // isNotEmpty is declared on three assert classes with different meanings — name it per
             // scope. FieldAssert keeps the generic wording: its leaves already sit inside a
             // field 'x' frame, and prettify has no receiver state to name the path.

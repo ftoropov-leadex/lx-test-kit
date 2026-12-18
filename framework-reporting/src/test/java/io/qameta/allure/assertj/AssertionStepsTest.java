@@ -44,4 +44,20 @@ public class AssertionStepsTest {
         verify(failed.getFirst().getSteps(), "FAILED value is null");
         Assert.assertTrue(failed.getFirst().getStatusDetails().getMessage().contains("field 's'"));
     }
+
+    @Test
+    public void emptiness() {
+        var response = response("{\"items\":[],\"more\":[null]}");
+        response.body(b -> b.field("items", f -> f.isEmpty()).field("more", f -> f.isNotEmpty()));
+        Assert.expectThrows(AssertionError.class, () -> response.body(b -> b.field("more", f -> f.isEmpty())));
+        Assert.expectThrows(AssertionError.class, () -> response.body(b -> b.field("items", f -> f.isNotEmpty())));
+        var roots = steps();
+        verify(roots, "PASSED body", "FAILED body", "FAILED body");
+        var fields = roots.getFirst().getSteps();
+        verify(fields, "PASSED field 'items'", "PASSED field 'more'");
+        verify(fields.getFirst().getSteps(), "PASSED is empty");
+        verify(fields.getLast().getSteps(), "PASSED not empty");
+        verify(roots.get(1).getSteps().getFirst().getSteps(), "FAILED is empty");
+        verify(roots.get(2).getSteps().getFirst().getSteps(), "FAILED not empty");
+    }
 }

@@ -98,25 +98,26 @@ public final class FieldAssert extends AbstractAssert<FieldAssert, JsonNode> {
         return this;
     }
 
-    /**
-     * Asserts the field exists and is non-empty.
-     *
-     * <p>For array fields: fails if the array is empty.
-     * For string fields: fails if the string is empty.
-     * For null or missing fields: always fails.
-     */
+    /** Accepts an empty string, array or object. */
+    public FieldAssert isEmpty() {
+        return checkEmpty(true);
+    }
+
+    /** Counts whitespace and null-valued entries as content. */
     public FieldAssert isNotEmpty() {
-        if (actual.isMissingNode()) {
-            failWithMessage("Expected field '%s' to be non-empty but field was missing", path);
+        return checkEmpty(false);
+    }
+
+    private FieldAssert checkEmpty(boolean expected) {
+        String requirement = expected ? "empty" : "non-empty";
+        if (!actual.isTextual() && !actual.isContainerNode()) {
+            failWithMessage("Expected field '%s' to be %s string, array or object but was %s",
+                    path, requirement, actual.getNodeType());
         }
-        if (actual.isNull()) {
-            failWithMessage("Expected field '%s' to be non-empty but was null", path);
-        }
-        if (actual.isArray() && actual.isEmpty()) {
-            failWithMessage("Expected field '%s' to be non-empty array but was empty", path);
-        }
-        if (actual.isTextual() && actual.asText().isEmpty()) {
-            failWithMessage("Expected field '%s' to be non-empty string but was empty", path);
+        boolean empty = actual.isTextual() ? actual.textValue().isEmpty() : actual.isEmpty();
+        if (empty != expected) {
+            failWithMessage("Expected field '%s' to be %s but was %s <%s>",
+                    path, requirement, actual.getNodeType(), actual);
         }
         return this;
     }

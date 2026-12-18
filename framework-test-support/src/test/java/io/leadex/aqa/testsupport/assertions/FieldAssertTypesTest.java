@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public class FieldAssertTypesTest {
     private static final String JSON = """
         {"n":null,"s":"null","other":"ok","num":1,"flag":true,"obj":{},"arr":[],
-         "blank":"  ","empty":"","items":[1],"map":{"k":null},"decimal":1.25,"big":3000000000}
+         "blank":"  ","empty":"","nested":{"text":"[]"},"items":[null],"map":{"k":null},"decimal":1.25,"big":3000000000}
         """;
 
     private void check(String path, Consumer<FieldAssert> assertion) {
@@ -70,5 +70,30 @@ public class FieldAssertTypesTest {
     public void rejectsBlank() {
         rejectsNonText("blank");
         rejectsNonText("empty");
+    }
+
+    @Test
+    public void emptyAndNonEmptyAreComplementaryForSupportedKinds() {
+        for (String path : new String[]{"empty", "arr", "obj"}) {
+            check(path, f -> f.isEmpty().isPresent());
+            rejects(path, FieldAssert::isNotEmpty);
+        }
+        for (String path : new String[]{"blank", "items", "map", "other", "nested.text"}) {
+            check(path, f -> f.isNotEmpty().isPresent());
+            rejects(path, FieldAssert::isEmpty);
+        }
+    }
+
+    @Test
+    public void unsupportedKindsRejectBothChecks() {
+        for (String path : new String[]{"absent.child", "num", "flag", "n"}) {
+            rejects(path, FieldAssert::isEmpty);
+            rejects(path, FieldAssert::isNotEmpty);
+        }
+    }
+
+    private void rejects(String path, Consumer<FieldAssert> assertion) {
+        assertThatThrownBy(() -> check(path, assertion))
+                .isInstanceOf(AssertionError.class).hasMessageContaining(path);
     }
 }

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.assertj.core.api.AbstractAssert;
 
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URISyntaxException;
 
 /**
  * Fluent value-level assertions for a single JSON field, scoped inside the
@@ -94,6 +96,30 @@ public final class FieldAssert extends AbstractAssert<FieldAssert, JsonNode> {
         if (!actual.isTextual() || actual.textValue().isBlank()) {
             failWithMessage("Expected field '%s' to be non-blank text but was %s <%s>",
                     path, actual.getNodeType(), actual);
+        }
+        return this;
+    }
+
+    /** Checks a zero-based, nonempty raw URI path segment without decoding escapes. */
+    public FieldAssert hasPathSegment(int index, String expected) {
+        if (!actual.isTextual()) {
+            failWithMessage("Expected field '%s' path segment [%d] to equal STRING <%s> but was %s <%s>",
+                    path, index, expected, actual.getNodeType(), actual);
+        }
+        String link = actual.textValue();
+        String raw;
+        try {
+            raw = new URI(link).getRawPath();
+        } catch (URISyntaxException cause) {
+            throw new AssertionError("Malformed URI at '" + path + "': " + link
+                    + ", expected segment [" + index + "] <" + expected + ">", cause);
+        }
+        String[] segments = raw == null ? new String[0]
+                : (raw.startsWith("/") ? raw.substring(1) : raw).split("/", -1);
+        if (index < 0 || index >= segments.length || segments[index].isEmpty()
+                || !segments[index].equals(expected)) {
+            failWithMessage("Expected field '%s' path segment [%d] to equal STRING <%s> in STRING <%s>",
+                    path, index, expected, link);
         }
         return this;
     }

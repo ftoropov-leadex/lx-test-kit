@@ -32,13 +32,16 @@ public final class BodyAssert extends AbstractAssert<BodyAssert, JsonNode> {
     /** Full original response JSON — never changes through navigation. */
     private final String rawBody;
 
-    BodyAssert(JsonNode node, String rawBody) {
+    private final String scope;
+
+    private BodyAssert(JsonNode node, String rawBody, String scope) {
         super(node, BodyAssert.class);
+        this.scope = scope;
         this.rawBody = rawBody;
     }
 
     static BodyAssert of(JsonNode node, String rawBody) {
-        return new BodyAssert(node, rawBody);
+        return new BodyAssert(node, rawBody, "");
     }
 
     // ── Array navigation ────────────────────────────────────────────────────
@@ -52,13 +55,13 @@ public final class BodyAssert extends AbstractAssert<BodyAssert, JsonNode> {
      */
     public BodyAssert at(int index, Consumer<BodyAssert> asserts) {
         isNotNull();
-        if (!actual.isArray() || actual.size() <= index) {
+        if (!actual.isArray() || index < 0 || actual.size() <= index) {
             failWithMessage(
                 "Expected array with index <%d> but size was <%d>",
                 index, actual.isArray() ? actual.size() : 0
             );
         }
-        asserts.accept(new BodyAssert(actual.get(index), rawBody));
+        asserts.accept(new BodyAssert(actual.get(index), rawBody, scope + "[" + index + "]"));
         return this;
     }
 
@@ -67,6 +70,50 @@ public final class BodyAssert extends AbstractAssert<BodyAssert, JsonNode> {
      */
     public BodyAssert first(Consumer<BodyAssert> asserts) {
         return at(0, asserts);
+    }
+
+    /** Visits direct elements in index order, relative to this body. */
+    public BodyAssert eachArrayElement(String path, Consumer<BodyAssert> assertions) {
+        JsonNode array = navigate(path);
+        String location = childPath(path);
+        if (!array.isArray()) {
+            failWithMessage("Expected ARRAY at '%s' but was %s", location, array.getNodeType());
+        }
+        for (int i = 0; i < array.size(); i++) {
+            String entry = location + "[" + i + "]";
+            visitEntry("element [" + i + "]", entry, new BodyAssert(array.get(i), rawBody, entry), assertions);
+        }
+        return this;
+    }
+
+    /** Visits every direct property, treating its key literally even when it contains dots. */
+    public BodyAssert eachObjectValue(String path, Consumer<FieldAssert> assertions) {
+        JsonNode object = navigate(path);
+        String location = childPath(path);
+        if (!object.isObject()) {
+            failWithMessage("Expected OBJECT at '%s' but was %s", location, object.getNodeType());
+        }
+        object.properties().forEach(property -> {
+            String key = property.getKey();
+            String entry = key.matches("[a-zA-Z_][a-zA-Z_0-9]*")
+                    ? location + "." + key
+                    : location + "[" + com.fasterxml.jackson.databind.node.TextNode.valueOf(key) + "]";
+            visitEntry("field '" + key + "'", entry, new FieldAssert(property.getValue(), entry), assertions);
+        });
+        return this;
+    }
+
+    // One interceptable scope per entry. Keep the short label separate from the diagnostic path.
+    private <T> void visitEntry(String label, String path, T child, Consumer<T> assertions) {
+        try {
+            assertions.accept(child);
+        } catch (AssertionError cause) {
+            throw new AssertionError("At " + path + ": " + cause.getMessage(), cause);
+        }
+    }
+
+    private String childPath(String path) {
+        return scope.isEmpty() ? path : scope + "." + path;
     }
 
     // ── Field navigation ────────────────────────────────────────────────────
@@ -82,7 +129,7 @@ public final class BodyAssert extends AbstractAssert<BodyAssert, JsonNode> {
     public BodyAssert field(String dotPath, Consumer<FieldAssert> asserts) {
         isNotNull();
         JsonNode node = navigate(dotPath);
-        asserts.accept(new FieldAssert(node, dotPath));
+        asserts.accept(new FieldAssert(node, childPath(dotPath)));
         return this;
     }
 
@@ -98,7 +145,7 @@ public final class BodyAssert extends AbstractAssert<BodyAssert, JsonNode> {
         JsonNode node = navigate(dotPath);
         if (node.isMissingNode() || node.isNull()) {
             failWithMessage("Expected field '%s' to exist but was %s",
-                dotPath, node.isMissingNode() ? "missing" : "null");
+                childPath(dotPath), node.isMissingNode() ? "missing" : "null");
         }
         return this;
     }

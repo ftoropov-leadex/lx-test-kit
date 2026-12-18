@@ -75,7 +75,7 @@ public class AllureAspectJ {
     }
 
     // -------------------------------------------------------------------------
-    // Pointcuts (unchanged from original)
+    // Pointcuts
     // -------------------------------------------------------------------------
 
     /** Matches non-private AbstractAssert constructor executions (i.e. every assertThat() call). */
@@ -101,7 +101,11 @@ public class AllureAspectJ {
      * {@code matches snapshot} a clean leaf. No user-facing DSL routes through jsonunit.
      */
     @Pointcut("execution(public * org.assertj.core.api.AbstractAssert+.*(..)) "
-            + "&& !proxyMethod() && !within(net.javacrumbs.jsonunit..*)")
+            + "|| execution(private * io.leadex.aqa.testsupport.assertions.BodyAssert.visitEntry(..)) ")
+    public void assertionOrEntry() {
+    }
+
+    @Pointcut("assertionOrEntry() && !proxyMethod() && !within(net.javacrumbs.jsonunit..*)")
     public void anyAssert() {
     }
 
@@ -254,6 +258,10 @@ public class AllureAspectJ {
                         ? "equals '" + value.substring(0, 80) + "...'"  // number off smb to set/change
                         : "equals '" + value + "'";
             }
+            case "visitEntry" -> (String) args[0];
+            case "eachArrayElement" -> "each array element of '" + args[0] + "'";
+            case "eachObjectValue" -> "each object value of '" + args[0] + "'";
+            case "hasPathSegment" -> "path segment [" + args[0] + "] equals '" + args[1] + "'";
             case "hasStatus" -> "status " + args[0];
             // FieldAssert terminals — each reads as a clause inside its `field 'x'` frame.
             case "hasValue"  -> args[0] == null ? "value is null" : "value is '" + args[0] + "'";

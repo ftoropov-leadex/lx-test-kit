@@ -60,4 +60,32 @@ public class AssertionStepsTest {
         verify(roots.get(1).getSteps().getFirst().getSteps(), "FAILED is empty");
         verify(roots.get(2).getSteps().getFirst().getSteps(), "FAILED not empty");
     }
+
+    @Test
+    public void iteration() {
+        var response = response("""
+                {"rows":[{"id":1},{"id":2}],"links":{"Self":"/items/007","Next":"/items/008"}}
+                """);
+        response.body(b -> b.eachArrayElement("rows", row -> row.hasField("id"))
+                .eachObjectValue("links", f -> f.hasPathSegment(0, "items")));
+        Assert.expectThrows(AssertionError.class, () -> response.body(b ->
+                b.eachArrayElement("rows", row -> row.field("id", f -> f.hasValue(1)))));
+        Assert.expectThrows(AssertionError.class, () -> response.body(b ->
+                b.eachObjectValue("links", f -> f.hasPathSegment(1, "007"))));
+        response.hasStatus(200);
+
+        var roots = steps();
+        verify(roots, "PASSED body", "FAILED body", "FAILED body", "PASSED status 200");
+        var passed = roots.getFirst().getSteps();
+        verify(passed, "PASSED each array element of 'rows'", "PASSED each object value of 'links'");
+        verify(passed.getFirst().getSteps(), "PASSED element [0]", "PASSED element [1]");
+        verify(passed.getLast().getSteps(), "PASSED field 'Self'", "PASSED field 'Next'");
+        var rows = roots.get(1).getSteps().getFirst();
+        verify(rows.getSteps(), "PASSED element [0]", "FAILED element [1]");
+        Assert.assertTrue(rows.getStatusDetails().getMessage().contains("rows[1].id"));
+        var links = roots.get(2).getSteps().getFirst();
+        verify(links.getSteps(), "PASSED field 'Self'", "FAILED field 'Next'");
+        verify(links.getSteps().getLast().getSteps(), "FAILED path segment [1] equals '007'");
+        Assert.assertTrue(links.getStatusDetails().getMessage().contains("links.Next"));
+    }
 }
